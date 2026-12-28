@@ -38,7 +38,8 @@ USO
 
 CÓMO SE CALCULA EL AVANCE
 - Cursos por ingreso: solo personal con fecha de ingreso válida del año
-  programado. Los cursos anuales no filtran por fecha de ingreso.
+  programado. Si el ingreso está vacío se usa Inicio de contrato. Los cursos
+  anuales no filtran por fecha de ingreso.
 - Población objetivo de cursos ordinarios: empleados activos actuales de SAMARA cuyo puesto,
   departamento y clasificación D/I corresponden a filas activas de la matriz
   donde aplica el curso. Los alias de departamentos se reconocen. TACNA y

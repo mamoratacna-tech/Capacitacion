@@ -19,15 +19,16 @@ test('CSV de pendientes excluye capacitados y conserva nombre, puesto, departame
 
 test('Formulario y programa comparten las opciones de evidencia del glosario',()=>{const f=sandbox.window.SamaraProgram.courseEvidence;assert.equal(f({competenceEvidence:'Carta acreditación',program:{competence:'Evaluación escrita'}}).competence,'Carta acreditación');assert.equal(f({competenceEvidence:'No aplica',program:{competence:'Evaluación escrita'}}).competence,'No aplica');assert.equal(f({program:{competence:'Evaluación escrita'}}).competence,'Evaluación escrita / virtual');assert.equal(f({}).competence,'No aplica');assert.equal(f({attendanceEvidence:'Documento antiguo'}).attendance,'Listado de asistencia');});
 
-test('Frecuencia por ingreso usa la fecha de ingreso del año del programa, sin sustituirla por el contrato ni por el tipo de curso',()=>{
+test('Frecuencia por ingreso usa la fecha de ingreso del año del programa, con inicio de contrato como respaldo',()=>{
  const ctx=fixture(),c=ctx.courses[0];
  c.category='Anual'; c.frequency='1era vez ingreso';
- ctx.employees[0].hireDate='01/05/2025';
+ ctx.employees[0].hireDate='01/05/2025';ctx.employees[0].contractStart='2026-01-01';
  ctx.employees[1].hireDate='2026-01-01';
  ctx.employees.push(employee('8',{contractStart:'2026-02-01'}),employee('9',{hireDate:'31/02/2026'}),employee('10',{hireDate:'31/12/2026'}));
  ctx.attendance=[list('anterior')];
  const result=coverage(ctx,plan);
- assert.equal(result.target.map(e=>e.no).sort().join(','),'10,2');
+ assert.equal(result.target.map(e=>e.no).sort().join(','),'10,2,8');
+ assert.equal(result.missingDates,1);
  assert.equal(result.trained.length,0);
  assert.equal(coverage(ctx,{...plan,year:2025}).target[0].no,'1');
  c.frequency='1 vez anual';
@@ -53,4 +54,24 @@ test('Integrantes automáticos por curso, año, meses y firma con selección man
   ctx.attendance=[];
   assert.equal(coverage(ctx,plan).target.length,0);
  }
+});
+test('54 listas y alta solo en Inicio de contrato cuentan una persona por curso sin alterar Personal',()=>{
+ const ctx=fixture(),course=ctx.courses[0];
+ course.frequency='1era vez ingreso';
+ ctx.employees[0].contractStart='04/10/2026';
+ ctx.employees[0].hireDate=' ';
+ ctx.employees[1].contractStart='04/10/2021';
+ ctx.employees.push(employee('8'));
+ ctx.attendance=Array.from({length:54},(_,i)=>list(String(i)));
+ const before=JSON.stringify(ctx.employees);
+ const r=coverage(ctx,plan);
+ assert.equal(r.lists.length,54);
+ assert.equal(r.target.length,1);
+ assert.equal(r.trained[0].no,'1');
+ assert.equal(r.missingDates,1);
+ assert.equal(population(ctx,course,2026).length,1);
+ assert.equal(coverage(ctx,plan,0,population(ctx,course)).trained.length,1);
+ assert.equal(JSON.stringify(ctx.employees),before);
+ course.frequency='1 vez anual';
+ assert.equal(coverage(ctx,plan).target.length,3);
 });

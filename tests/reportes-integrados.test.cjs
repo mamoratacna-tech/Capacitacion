@@ -18,7 +18,7 @@ test('matriz sin programa reconoce capacitación previa y no inventa recertifica
 test('el año de ingreso se aplica también a pendientes de matriz sin programar',()=>{
  const ctx=fixture();
  ctx.courses[2].frequency='1era vez ingreso';
- ctx.employees[0].hireDate='2025-01-01';ctx.employees[1].hireDate='2026-01-01';
+ ctx.employees[0].hireDate='2025-01-01';ctx.employees[1].contractStart='2026-01-01';
  const pending=build('history',{},ctx).rows.filter(r=>r[6]==='C3'&&r[11]==='Pendiente');
  assert.equal(pending.length,1);assert.equal(pending[0][0],'2');
 });

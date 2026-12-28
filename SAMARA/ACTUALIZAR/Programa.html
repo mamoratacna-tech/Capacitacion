@@ -64,7 +64,9 @@ window.SamaraProgram=(()=>{
  const direct=value=>{const v=n(value);return ['d','directo'].includes(v)?'D':['i','indirecto'].includes(v)?'I':'';};
  const onHire=course=>n(course.frequency||course.frecuencia).includes('ingreso');
  function hireYear(employee){
-  const raw=String(employee.hireDate||employee.fechaIngreso||employee._legacy?.fechaIngreso||'').trim();
+  // La fecha de ingreso explícita protege las altas anteriores a una renovación.
+  const raw=[employee.hireDate,employee.fechaIngreso,employee._legacy?.fechaIngreso,employee.contractStart]
+   .map(value=>String(value??'').trim()).find(Boolean)||'';
   const local=raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
   const iso=local?local[3]+'-'+local[2].padStart(2,'0')+'-'+local[1].padStart(2,'0'):raw;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(iso))return null;
@@ -72,7 +74,7 @@ window.SamaraProgram=(()=>{
   return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===iso?Number(iso.slice(0,4)):null;
  }
  function frequencyLabel(course,year){
-  if(onHire(course))return 'Por ingreso · Solo personal con fecha de ingreso en '+year+'.';
+  if(onHire(course))return 'Por ingreso · Altas de '+year+'. Si falta la fecha de ingreso, se usa el inicio de contrato.';
   return n(course.frequency||course.frecuencia).includes('anual')?'Anual · Aplica sin importar la fecha de ingreso.':'';
  }
  const manualMembers=plan=>Array.isArray(plan?.memberKeys)&&plan.memberKeys.length>0;
@@ -95,9 +97,7 @@ window.SamaraProgram=(()=>{
  function coverage(context,plan,month,cachedPopulation){
   const course=context.courses.find(c=>n(c.code)===n(plan.courseCode));
   if(!course)return {course:null,target:[],trained:[],review:[],pending:[],lists:[],unconfigured:true};
-  const candidates=cachedPopulation
-   ?(onHire(course)?cachedPopulation.filter(e=>hireYear(e)===Number(plan.year)):cachedPopulation)
-   :population(context,course,plan.year);
+  const candidates=cachedPopulation||population(context,course);
   const automatic=special(course)&&!manualMembers(plan);
   const members=special(course)&&!automatic?new Set(plan.memberKeys.map(n)):null;
   const eligible=members?candidates.filter(e=>members.has(key(e))):candidates;
@@ -112,9 +112,15 @@ window.SamaraProgram=(()=>{
    }
   }
   // El grupo automático se calcula cada vez, sin guardar una copia de las listas.
-  const target=automatic?eligible.filter(e=>confirmed.has(key(e))||reviewed.has(key(e))):eligible;
+  const group=automatic?eligible.filter(e=>confirmed.has(key(e))||reviewed.has(key(e))):eligible;
+  let missingDates=0;
+  const target=onHire(course)?group.filter(e=>{
+   const year=hireYear(e);
+   if(year===null)missingDates++;
+   return year===Number(plan.year);
+  }):group;
   const unconfigured=automatic&&!target.length;
-  return {course,target,automatic,trained:target.filter(e=>confirmed.has(key(e))),review:target.filter(e=>!confirmed.has(key(e))&&reviewed.has(key(e))),pending:target.filter(e=>!confirmed.has(key(e))),lists,unconfigured};
+  return {course,target,automatic,missingDates,trained:target.filter(e=>confirmed.has(key(e))),review:target.filter(e=>!confirmed.has(key(e))&&reviewed.has(key(e))),pending:target.filter(e=>!confirmed.has(key(e))),lists,unconfigured};
  }
  let api,plans=[],busy=false,years={};
  const period=plan=>plan.months.slice().sort((a,b)=>a-b).map(m=>MONTHS[m-1]).join(', ')+' '+plan.year;
@@ -127,7 +133,7 @@ window.SamaraProgram=(()=>{
   if(!api||!$('view-program').classList.contains('active'))return;
   const rows=selected();$('program-summary').innerHTML='<span><b>'+rows.length+'</b> cursos programados</span><span><b>'+rows.filter(r=>r.target.length&&r.trained.length===r.target.length).length+'</b> con cobertura completa</span>';
   const groups=new Map();rows.forEach(row=>{if(!groups.has(row.plan.year))groups.set(row.plan.year,[]);groups.get(row.plan.year).push(row);});
-  $('program-list').innerHTML=[...groups.entries()].map(([year,items],index)=>'<details class="program-year" data-program-year="'+year+'" '+((years[year]??index===0)?'open':'')+'><summary><b>'+year+'</b><span>'+items.length+' curso'+(items.length===1?'':'s')+'</span><button type="button" class="button outline" data-program-print-year="'+year+'">Imprimir año</button></summary>'+items.map(r=>'<article class="program-card"><header><div><small>'+esc(period(r.plan))+' · '+esc(r.plan.courseCode)+'</small><h3>'+esc(r.course?.name||'Curso no disponible en el glosario')+'</h3></div><div class="program-actions"><button class="button outline" data-program-detail="'+esc(r.plan.id)+'">Ver personas y listas</button><button class="button outline" data-program-edit="'+esc(r.plan.id)+'">Editar</button><button class="button outline" data-program-delete="'+esc(r.plan.id)+'" aria-label="Eliminar programación">×</button></div></header>'+counters(r)+'<div class="program-progress"><span style="width:'+(r.target.length?100*r.trained.length/r.target.length:0)+'%"></span></div><small>'+r.lists.length+' listas del curso durante los meses seleccionados. '+(r.target.length?Math.round(100*r.trained.length/r.target.length)+'% de cobertura acumulada.':'Sin población objetivo activa.')+'</small>'+(r.course?'<p class="program-note">'+esc(frequencyLabel(r.course,r.plan.year))+(special(r.course)?(r.automatic?' Grupo automático según las listas con firma.':' Integrantes seleccionados manualmente.'):'')+'</p>':'')+(r.automatic&&!r.target.length?'<p class="program-note">En espera de asistentes elegibles en las listas del periodo.</p>':r.unconfigured?'<p class="program-warning">Revisa la configuración del curso y su población antes de evaluar el avance.</p>':'')+(r.plan.comments?'<p>'+esc(r.plan.comments)+'</p>':'')+'</article>').join('')+'</details>').join('')||'<div class="program-empty">No hay cursos programados con estos filtros. Agrega un curso y selecciona sus meses.</div>';
+  $('program-list').innerHTML=[...groups.entries()].map(([year,items],index)=>'<details class="program-year" data-program-year="'+year+'" '+((years[year]??index===0)?'open':'')+'><summary><b>'+year+'</b><span>'+items.length+' curso'+(items.length===1?'':'s')+'</span><button type="button" class="button outline" data-program-print-year="'+year+'">Imprimir año</button></summary>'+items.map(r=>'<article class="program-card"><header><div><small>'+esc(period(r.plan))+' · '+esc(r.plan.courseCode)+'</small><h3>'+esc(r.course?.name||'Curso no disponible en el glosario')+'</h3></div><div class="program-actions"><button class="button outline" data-program-detail="'+esc(r.plan.id)+'">Ver personas y listas</button><button class="button outline" data-program-edit="'+esc(r.plan.id)+'">Editar</button><button class="button outline" data-program-delete="'+esc(r.plan.id)+'" aria-label="Eliminar programación">×</button></div></header>'+counters(r)+'<div class="program-progress"><span style="width:'+(r.target.length?100*r.trained.length/r.target.length:0)+'%"></span></div><small>'+r.lists.length+' listas del curso durante los meses seleccionados. '+(r.target.length?Math.round(100*r.trained.length/r.target.length)+'% de cobertura acumulada.':'Sin población objetivo activa.')+'</small>'+(r.course?'<p class="program-note">'+esc(frequencyLabel(r.course,r.plan.year))+(special(r.course)?(r.automatic?' Grupo automático según las listas con firma.':' Integrantes seleccionados manualmente.'):'')+'</p>':'')+(r.missingDates?'<p class="program-warning">Sin fecha válida para determinar el ingreso: '+r.missingDates+'. Revisa los datos en Personal.</p>':'')+(r.automatic&&!r.target.length?'<p class="program-note">En espera de asistentes elegibles en las listas del periodo.</p>':r.unconfigured?'<p class="program-warning">Revisa la configuración del curso y su población antes de evaluar el avance.</p>':'')+(r.plan.comments?'<p>'+esc(r.plan.comments)+'</p>':'')+'</article>').join('')+'</details>').join('')||'<div class="program-empty">No hay cursos programados con estos filtros. Agrega un curso y selecciona sus meses.</div>';
   window.SamaraAccess?.apply($('view-program'));
  }
  function populationPreview(saved){

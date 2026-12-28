@@ -25,7 +25,7 @@ await page.evaluate(()=>{
  const base=state['samara.courses.v2'][0];
  state['samara.courses.v2']=[{...base,frequency:'1era vez ingreso'}, {...base,code:'EHS-001',name:'PRIMEROS AUXILIOS',frequency:'1 vez anual',emergencyBrigadesOnly:true,applicablePositions:[]}];
  state['samara.employees.v2'][0].hireDate='2025-05-01';
- state['samara.employees.v2'][1].hireDate='2026-05-01';
+ state['samara.employees.v2'][1].contractStart='2026-05-01';
  state['samara.attendance.v1'][0].cursoCodigo='EHS-001';
  localStorage.setItem('program-test',JSON.stringify(db));
 });
