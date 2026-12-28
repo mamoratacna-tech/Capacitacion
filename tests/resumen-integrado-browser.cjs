@@ -23,6 +23,8 @@ state['samara.cmcap.v2']=[{name:'INTEGRANTE ACTUAL',role:'Coordinador de CMCAP',
 });
 await page.route('https://samara.test/',r=>r.fulfill({contentType:'text/html',body:html}));await page.route('**/*',r=>r.request().url()==='https://samara.test/'?r.fallback():r.abort());await page.goto('https://samara.test/');await page.locator('#cloud-loading').waitFor({state:'detached'});
 await page.locator('#dashboard-content .dash-stat').first().waitFor();assert.deepEqual(await page.locator('.dash-stat-top b').allTextContents(),['3','33%','3','2','1']);assert.ok(!(await page.locator('#view-dashboard').textContent()).includes('TACNA'));assert.ok((await page.locator('.dash-explanation').textContent()).includes('3 de 9'));assert.ok(await page.locator('.nav-item[data-view]').evaluateAll(items=>items.length>0&&items.every(item=>item.querySelector('.nav-icon svg'))));assert.equal(await page.locator('.dash-table tbody tr').count(),1);assert.ok((await page.locator('.dash-warning').textContent()).includes('1 curso programado vencido'));assert.ok((await page.locator('.dash-bottom').textContent()).includes('Representante legal: registrado'));const before=await page.evaluate(()=>JSON.stringify(window.__db.state));
+assert.deepEqual(await page.locator('.dash-table thead th').allTextContents(),['CURSO','CAPACITADOS','AVANCE']);
+assert.deepEqual(await page.locator('.dash-table tbody tr').first().locator('td').allTextContents(),['SEGURIDAD E HIGIENE →','2 de 3','67%']);
 const dept=page.locator('.dash-dept');
 const month=page.locator('#dashboard-month');
 assert.equal(await dept.locator('summary').count(),1);
