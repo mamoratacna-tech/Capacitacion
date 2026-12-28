@@ -12,6 +12,14 @@ Se usaron los nombres `Acceso.html` para `Acesso.html` y `CatalogoSIRCE.html`
 para `CategoriaSIRCE.html`, tal como los solicitan Code.gs e Index.html.
 Se mantuvo la mayúscula de `Diagnostico.gs` del repositorio.
 
+## Revisión de empleados activos
+
+[Descargar App y Estilos](descargas/SAMARA_REVISION_ACTIVOS.zip) · [Instalación y uso](SAMARA/REVISION_ACTIVOS.txt)
+
+**Cargar empleados activos** separa los movimientos por pestaña. Puedes
+omitir aumentos de escolaridad y revisar las bajas antes de guardar. Si el
+archivo contiene solo parte del personal, desmarca la opción de lista completa.
+
 ## Asistencia para varios cursos
 
 [Descargar App y EstilosListados](descargas/SAMARA_ASISTENCIA_MULTIPLE.zip) · [Instalación y uso](SAMARA/ASISTENCIA_MULTIPLE.txt)

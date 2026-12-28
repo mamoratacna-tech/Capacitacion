@@ -1,0 +1,39 @@
+SAMARA · Revisión de empleados activos
+
+INSTALACIÓN
+1. Abre App.html y Estilos.html con un editor de texto. Copia el contenido
+   completo de cada uno en el archivo del mismo nombre en Google Apps Script.
+   Conserva las etiquetas de apertura y cierre. App.html empieza con <script>
+   y termina con </script>. Estilos.html es distinto de EstilosListados.html.
+2. Guarda el proyecto. En Implementar → Administrar implementaciones,
+   edita la aplicación web, selecciona Nueva versión y pulsa Implementar.
+3. Vuelve a abrir la aplicación. Se utiliza el mismo padrón de Google Sheets.
+
+USO
+En Empleados → Empleados SAMARA → Cargar empleados activos, elige el CSV
+o Excel y revisa el resumen. La opción de lista completa sigue marcada al
+abrir. Si el archivo es parcial, desmárcala para conservar el estado de las
+personas ausentes. Revisa Bajas antes de confirmar. Se conserva el historial.
+La carga de activos no cambia al personal de TACNA.
+
+Las pestañas separan bajas, altas, reactivaciones, datos escolares, otros
+cambios, puestos nuevos, departamentos nuevos y puestos vacantes. La misma
+persona puede tener cambios en varias pestañas. El resumen de activos la
+cuenta una sola vez.
+
+Para empleados existentes, los tres datos escolares se actualizan en grupo
+solo si el nivel de estudios del archivo es mayor. Cada aumento aparece
+seleccionado y se puede desmarcar. Un nivel igual, inferior, faltante o
+no reconocido conserva el grupo. Si no se puede determinar el nivel previo,
+revisa el expediente individual. Los campos vacíos del archivo no borran
+los datos existentes. En altas se usan los valores recibidos.
+
+Cuando se aplican los datos, el valor 0 se muestra como Ninguna en documento
+probatorio e institución. Se guardan las claves 5 y 3, respectivamente,
+compatibles con SIRCE. La regla de aumentos corresponde al botón Cargar
+empleados activos. La carga general conserva la edición habitual.
+
+En Puestos nuevos se revisan las clasificaciones Directo e Indirecto,
+incluidas nuevas combinaciones de puesto y departamento. En Puestos vacantes
+marca solo los que deban inactivarse. Para terminar, usa Revisar cambios,
+comprueba el resumen y pulsa Aplicar cambios revisados.

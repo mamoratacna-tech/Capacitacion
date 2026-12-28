@@ -297,10 +297,13 @@ function normalizePersonNames(key, value) {
     // Catalogs from STPS: https://sirceempresas.stps.gob.mx/Uploads/Plantillas.zip
     const employeeSirceCatalogs = {
       'studies': [['1', 'Ninguno'], ['2', 'Primaria'], ['3', 'Secundaria'], ['4', 'Bachillerato'], ['5', 'Carrera técnica'], ['6', 'Licenciatura'], ['7', 'Especialidad'], ['8', 'Maestría'], ['9', 'Doctorado']],
-      'proofDocType': [['1', 'Título'], ['2', 'Certificado'], ['3', 'Diploma'], ['4', 'Otro'], ['5', 'Ninguno']],
+      'proofDocType': [['1', 'Título'], ['2', 'Certificado'], ['3', 'Diploma'], ['4', 'Otro'], ['5', 'Ninguna']],
       'institutionType': [['1', 'Pública'], ['2', 'Privada'], ['3', 'Ninguna']]
     };
     function employeeCatalogCode(field, value) {
+      const raw=String(value??'').trim();
+      if(field==='proofDocType' && (/^0+(?:[.,]0+)?$/.test(raw)||['ninguno','5ninguno'].includes(norm(raw))))return '5';
+      if(field==='institutionType' && /^0+(?:[.,]0+)?$/.test(raw))return '3';
       const entry = employeeSirceCatalogs[field].find(([code, label]) => String(value).trim() === code || norm(value) === norm(label) || norm(value) === norm(code + ' · ' + label));
       return entry ? entry[0] : String(value || '');
     }
@@ -312,7 +315,7 @@ function normalizePersonNames(key, value) {
     function fillEmployeeCatalogs(employee) {
       for (const [field, entries] of Object.entries(employeeSirceCatalogs)) {
         const select = employeeForm.elements[field],
-          value = employeeCatalogCode(field, employee?.[field] || '');
+          value = employeeCatalogCode(field, employee?.[field] ?? '');
         select.innerHTML = '<option value="">Selecciona una opción</option>' + entries.map(([code, label]) => "<option value=\"".concat(code, "\">").concat(code, " · ").concat(escapeHtml(label), "</option>")).join('');
         if (value && !entries.some(([code]) => code === value)) select.add(new Option(value + ' · Valor previo (revisar)', value));
         select.value = value;
@@ -680,7 +683,34 @@ function normalizePersonNames(key, value) {
       if(selected&&!names.some(name=>norm(name)===norm(selected)))names.push(selected);
       return [...new Map(names.map(name=>[norm(name),String(name).toUpperCase()])).values()];
     }
+    // Las tres columnas se aceptan juntas. Las decisiones solo existen durante esta carga.
+    const schoolFields=['studies','proofDocType','institutionType'];
+    function schoolImportPatch(previous,patch,options,index,review){
+      if(!schoolFields.some(key=>Object.hasOwn(patch,key)))return;
+      for(const field of schoolFields){
+        if(!Object.hasOwn(patch,field))continue;
+        if(options.mode!=='active' && (field==='studies'||!/^0+(?:[.,]0+)?$/.test(String(patch[field]).trim())))continue;
+        const code=employeeCatalogCode(field,patch[field]);
+        if(employeeSirceCatalogs[field].some(([id])=>id===code))patch[field]=code;
+      }
+      if(!previous || options.mode!=='active')return;
+      const changed=schoolFields.some(key=>Object.hasOwn(patch,key) &&
+        employeeCatalogCode(key,patch[key])!==employeeCatalogCode(key,previous[key]));
+      if(!changed){
+        for(const key of schoolFields)delete patch[key];
+        return;
+      }
+      const oldCode=employeeCatalogCode('studies',previous.studies);
+      const newCode=employeeCatalogCode('studies',patch.studies);
+      const known=code=>employeeSirceCatalogs.studies.some(([id])=>code===id);
+      const reason=!known(newCode)?'Nivel faltante o no reconocido':!known(oldCode)?'Revisar nivel actual':
+        Number(newCode)<Number(oldCode)?'Nivel inferior':newCode===oldCode?'Mismo nivel':'';
+      const apply=!reason && !options.skippedSchools?.has(index);
+      review.push({index,previous,proposed:{...previous,...patch},reason,apply});
+      if(!apply)for(const key of schoolFields)delete patch[key];
+    }
     function planEmployeeImport(existing,incoming,options,jobCatalog,jobMatrix) {
+      const schoolReview=[];
       const next=existing.map(employee=>({...employee})),errors=[],seen=new Set();let added=0,updated=0,activated=0,deactivated=0;
       const scope=options.company||'SAMARA';
       for(const [index,row] of incoming.entries()){
@@ -696,6 +726,7 @@ function normalizePersonNames(key, value) {
         if(!previous&&(!number||!curp||!row.names||!row.paternal||!row.position)){errors.push(tag+'empleado no encontrado; para crearlo se requieren número, CURP, nombre, apellido paterno y puesto.');continue;}
         const identity=norm(curp||previous?.curp);if(seen.has(identity)){errors.push(tag+'empleado duplicado dentro del archivo.');continue;}seen.add(identity);
         const patch=Object.fromEntries(Object.entries(row).filter(([key,value])=>key!=='_row'&&value!==''&&value!==undefined));
+        schoolImportPatch(previous,patch,options,index,schoolReview);
         const item={...(previous||{}),...patch,curp:curp||previous.curp,no:number||previous?.no||'',company};
         for(const field of ['names','paternal','maternal','position','department'])if(typeof item[field]==='string')item[field]=item[field].trim().toUpperCase();
         try{if(window.SamaraEvaluations){const contractRow=Object.fromEntries(['contractType','contractStart','contractDays','contractEnd','hireDate'].filter(key=>row[key]!==undefined&&row[key]!=='').map(key=>[key,row[key]]));const normalized=SamaraEvaluations.importContract(item,contractRow);Object.assign(item,normalized);}}catch(error){errors.push(tag+error.message);continue;}
@@ -712,7 +743,7 @@ function normalizePersonNames(key, value) {
       }
       if(!incoming.length)errors.push('El archivo no contiene empleados.');
       if(options.mode==='active'&&options.complete){for(let index=0;index<next.length;index++){const employee=next[index];if(employeeCompany(employee)===scope&&!seen.has(norm(employee.curp))&&employeeIsActive(employee)){next[index]={...employee,activeStatus:'Inactivo'};deactivated++;}}}
-      return {next,errors,added,updated,activated,deactivated};
+      return {next,errors,added,updated,activated,deactivated,schoolReview};
     }
     function employeeImportCatalogs(workforce,jobCatalog,jobMatrix,departmentCatalog) {
       const jobs=jobCatalog.map(item=>({...item})),matrix=jobMatrix.map(item=>({...item})),departments=departmentCatalog.map(item=>({...item}));
@@ -758,10 +789,10 @@ function normalizePersonNames(key, value) {
       return {...catalogs,rows,vacancies,next,missing:rows.filter(row=>!row.classification)};
     }
     function employeeImportChanges(before,after){
-      const labels={contractType:'Tipo de contrato',contractStart:'Inicio de contrato',contractDays:'Días de contrato',contractEnd:'Vencimiento',supervisor:'Supervisor',rioLevel:'Nivel RIO',plant:'Planta',classification:'Clasificación',no:'Número',names:'Nombre',paternal:'Apellido paterno',maternal:'Apellido materno',position:'Puesto',department:'Departamento',studies:'Estudios',proofDocType:'Documento',institutionType:'Institución',company:'Empresa'};
+      const labels={hireDate:'Fecha de ingreso',contractType:'Tipo de contrato',contractStart:'Inicio de contrato',contractDays:'Días de contrato',contractEnd:'Vencimiento',supervisor:'Supervisor',rioLevel:'Nivel RIO',plant:'Planta',classification:'Clasificación',no:'Número',names:'Nombre',paternal:'Apellido paterno',maternal:'Apellido materno',position:'Puesto',department:'Departamento',studies:'Estudios',proofDocType:'Documento',institutionType:'Institución',company:'Empresa'};
       return after.map(employee=>{
         const previous=before.find(item=>norm(item.curp)===norm(employee.curp));
-        const fields=previous?Object.keys(labels).filter(key=>String(previous[key]||'')!==String(employee[key]||'')).map(key=>({label:labels[key],before:previous[key]||'—',after:employee[key]||'—'})):[];
+        const fields=previous?Object.keys(labels).filter(key=>String(previous[key]||'')!==String(employee[key]||'')).map(key=>({key,label:labels[key],before:previous[key]||'—',after:employee[key]||'—'})):[];
         if(previous&&employeeIsActive(previous)!==employeeIsActive(employee))fields.push({label:'Estado',before:employeeIsActive(previous)?'Activo':'Inactivo',after:employeeIsActive(employee)?'Activo':'Inactivo'});
         return {employee,fields,type:!previous?'Alta nueva':employeeIsActive(previous)&&!employeeIsActive(employee)?'Baja':!employeeIsActive(previous)&&employeeIsActive(employee)?'Reactivación':fields.length?'Actualización':'Sin cambios'};
       }).filter(item=>item.type!=='Sin cambios');
@@ -1995,7 +2026,7 @@ function normalizePersonNames(key, value) {
           paternal: ['apellidopaterno'],
           maternal: ['apellidomaterno'],
           studies: ['estudios'],
-          proofDocType: ['tipodocprobatorio', 'tipodocumentoprobatorio'],
+          proofDocType: ['tipodocprobatorio', 'tipodocumentoprobatorio','docprobatorio','documentoprobatorio'],
           institutionType: ['tipodeinstitucion', 'tipoinstitucion'],
           company: ['empresa','company'],
           contractType:['contrato','tipodecontrato','tipocontrato'],contractStart:['iniciocontrato','iniciodecontrato'],contractDays:['dias','diascontrato','diasdelcontrato','diasdecontrato'],contractEnd:['vencimiento','vencimientocontrato','vencimientodecontrato','fechafinaldelcontrato','fechafinaldecontrato','fechafinalcontrato','findecontrato','fincontrato'],hireDate:['ingreso','fechadeingreso'],supervisor:['supervisor','jefeinmediato'],rioLevel:['nivelrio','niveldelrio'],
@@ -2331,19 +2362,163 @@ function normalizePersonNames(key, value) {
       const remove=event.target.closest('[data-delete-employee]');if(remove)deleteEmployee(remove.dataset.deleteEmployee,remove);
     });
     let employeeImportMode='general',employeeImportRows=null,employeeImportClasses={},employeeImportInactive=new Set();
+    function positionChoice(row,badge=''){
+      return '<label class="import-position-choice"><span>'+(badge?'<em>'+badge+'</em> ':'')+'<b>'+escapeHtml(row.job)+'</b><small>'+escapeHtml(row.department)+' · '+row.count+' activos</small></span><select data-import-class="'+escapeHtml(row.id)+'" aria-label="Clasificación de '+escapeHtml(row.job+' · '+row.department)+'"><option value="">Selecciona clasificación</option><option value="D" '+(row.classification==='D'?'selected':'')+'>D · Directo</option><option value="I" '+(row.classification==='I'?'selected':'')+'>I · Indirecto</option></select></label>';
+    }
+    function vacancyChoice(row){
+      return '<label class="import-vacancy-choice"><input type="checkbox" data-import-inactive="'+escapeHtml(row.id)+'" '+(employeeImportInactive.has(row.id)?'checked':'')+'><span>Pasar a inactivo: <b>'+escapeHtml(row.job)+'</b> · '+escapeHtml(row.department)+'</span></label>';
+    }
+    const importDialog=$('#employee-import-dialog'),importDetails=$('#employee-import-details');
+    const importApply=$('#employee-import-apply'),reviewButton=document.createElement('button');
+    reviewButton.type='button';
+    reviewButton.className='button primary';
+    reviewButton.hidden=true;
+    importApply.before(reviewButton);
+    let importTab='summary',skippedSchools=new Set(),savingEmployees=false,currentPreview=null;
+    const activeTabs={summary:'Resumen',leavers:'Bajas',newPeople:'Altas',returning:'Reactivaciones',schools:'Datos escolares',other:'Otros cambios',jobs:'Puestos nuevos',areas:'Deptos. nuevos',vacant:'Puestos vacantes'};
+    function schoolImportValues(e){
+      const value=key=>escapeHtml(employeeCatalogLabel(key,e[key])||'Sin dato');
+      return '<b>'+value('studies')+'</b><small>'+value('proofDocType')+' · '+value('institutionType')+'</small>';
+    }
+    function schoolImportCard({index,previous,proposed,reason,apply}){
+      const name=escapeHtml(previous.no+' · '+fullEmployeeName(previous));
+      const choice=reason?'<span class="ei-lock"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Conservar · '+reason+'</span>':
+        '<label><input type="checkbox" data-school-row="'+index+'" aria-label="Actualizar datos escolares de '+name+'" '+(apply?'checked':'')+'> Actualizar · Nivel superior</label>';
+      return '<article class="ei-school"><div><b>'+name+'</b>'+choice+'</div><div class="ei-compare">'+
+        '<div class="'+(apply?'':'ei-chosen')+'"><small>Actual'+(apply?'':' · Se conserva')+'</small>'+schoolImportValues(previous)+'</div>'+
+        '<div class="'+(apply?'ei-chosen':'')+'"><small>Archivo'+(apply?' · Se aplicará':'')+'</small>'+schoolImportValues(proposed)+'</div></div></article>';
+    }
+    function employeeImportCard({employee,fields,type}){
+      return '<article class="employee-change"><b>'+escapeHtml(employee.no+' · '+fullEmployeeName(employee))+'</b><p>'+escapeHtml(employee.position+' · '+employee.department)+'</p>'+
+        (type==='Alta nueva'?schoolImportValues(employee):'')+
+        fields.map(field=>'<div>'+escapeHtml(field.label)+' <del>'+escapeHtml(field.before)+'</del> → <strong>'+escapeHtml(field.after)+'</strong></div>').join('')+'</article>';
+    }
+    function activeImportReview(plan,catalogs,changes,complete){
+      const confirm=importTab==='confirm',missing=catalogs.missing.length;
+      $('#employee-import-class-message').hidden=importTab==='summary';
+      const byType=type=>changes.filter(c=>c.type===type);
+      const leavers=byType('Baja'),newPeople=byType('Alta nueva'),returning=byType('Reactivación');
+      const other=changes.filter(c=>c.type!=='Alta nueva').map(c=>({...c,fields:c.fields.filter(f=>f.label!=='Estado'&&!schoolFields.includes(f.key))})).filter(c=>c.fields.length);
+      const schools=plan.schoolReview,protectedCount=schools.filter(r=>r.reason).length;
+      const selected=schools.filter(r=>r.apply).length;
+      const quantity=(n,single,many)=>n+' '+(n===1?single:many);
+      const schoolText=selected+' por actualizar · '+quantity(protectedCount,'protegido','protegidos')+' · '+quantity(schools.length-selected-protectedCount,'omitido','omitidos');
+      const {jobs,departments, matrix}=catalogs.additions;
+      const jobText=quantity(jobs.length,'puesto nuevo','puestos nuevos')+' · '+quantity(matrix.length,'combinación nueva','combinaciones nuevas')+' en la matriz';
+      const vacancies=catalogs.vacancies.filter(v=>employeeImportInactive.has(v.id));
+      const counts={leavers:leavers.length,newPeople:newPeople.length,returning:returning.length,schools:schools.length,
+        other:other.length,jobs:jobs.length,areas:departments.length,vacant:catalogs.vacancies.length};
+      const activeCount=rows=>rows.filter(e=>employeeCompany(e)==='SAMARA'&&employeeIsActive(e)).length;
+      const balance=[['Activos hoy',activeCount(employees)],['Bajas','−'+counts.leavers],['Altas','+'+counts.newPeople],['Reactivaciones','+'+counts.returning],['Al finalizar',activeCount(catalogs.next)]];
+      const empty='<p class="ei-none">Sin movimientos en esta sección.</p>';
+      const note=(message,alert=false)=>'<p class="ei-note'+(alert?' ei-warning':'')+'">'+message+'</p>';
+      const link=(key,text)=>'<button type="button" data-review-tab="'+key+'" class="ei-link"><span><b>'+activeTabs[key]+'</b><small>'+text+'</small></span><span aria-hidden="true">›</span></button>';
+      const list=rows=>rows.map(employeeImportCard).join('')||empty;
+      const absenceText=!complete?'Carga parcial. Quienes no figuren en el archivo conservarán su estado.':
+        !counts.leavers?'No hay bajas en esta carga.':
+        (counts.leavers===1?'Se marcará como inactiva a 1 persona ausente':'Se marcarán como inactivas a '+counts.leavers+' personas ausentes')+' del archivo. Se conservará su historial.';
+      const summary='<div class="ei-balance">'+balance.map(([key,n])=>'<div><b>'+n+'</b>'+key+'</div>').join('')+'</div>'+
+        (confirm?note(absenceText,!!counts.leavers):'')+
+        link('schools',schoolText)+link('other',quantity(counts.other,'persona','personas')+' con cambios laborales o personales')+
+        link('jobs',jobText+(missing?' · '+missing+' por clasificar':''))+
+        link('areas',quantity(departments.length,'departamento nuevo','departamentos nuevos'))+link('vacant',counts.vacant?quantity(vacancies.length,'seleccionado','seleccionados')+' de '+counts.vacant+' para inactivar':'Sin vacantes')+
+        (confirm?note('Se guardarán juntas las decisiones de todas las pestañas.'):missing?note('Revisa la clasificación de los puestos antes de guardar.',true):'');
+      const panels={
+        summary:()=>summary,confirm:()=>summary,
+        leavers:()=>note(complete?'No aparecen en el archivo completo. Pasarán a inactivos y conservarán su historial.':'Carga parcial. Los ausentes conservan su estado.',!!leavers.length)+list(leavers),
+        newPeople:()=>note('Se agregarán al padrón con los datos del archivo. Los ceros de documento e institución se registran como «Ninguna».')+list(newPeople),
+        returning:()=>note('Estas personas volverán a estar activas con su historial anterior.')+list(returning.map(c=>({...c,fields:c.fields.filter(f=>!schoolFields.includes(f.key))}))),
+        schools:()=>'<p>'+schoolText+'</p>'+note('Estudios, documento probatorio y tipo de institución solo se actualizan juntos si sube el nivel. Desmarca los aumentos que quieras omitir. El 0 en documento o institución equivale a «Ninguna».')+(schools.map(schoolImportCard).join('')||empty),
+        other:()=>list(other),
+        areas:()=>departments.map(area=>'<article class="employee-change"><b>'+escapeHtml(area)+'</b><p>'+escapeHtml(catalogs.rows.filter(r=>norm(r.department)===norm(area)).map(r=>r.job).join(' · '))+'</p></article>').join('')||empty,
+        jobs:()=>{
+          const newPairs=new Set(matrix),newJobs=new Set(jobs);
+          const fresh=row=>newPairs.has(row.job+' · '+row.department)||newJobs.has(row.job);
+          const sorted=[...catalogs.rows].sort((a,b)=>Number(fresh(b))-Number(fresh(a)));
+          return note(jobText+'. Las ocupaciones SIRCE existentes se conservan.')+
+            '<p>Clasifica cada combinación de puesto y departamento. La decisión se aplica al personal activo y a la matriz.</p>'+
+            (sorted.map(row=>positionChoice(row,newJobs.has(row.job)?'Puesto nuevo':fresh(row)?'Nueva combinación':'')).join('')||empty);
+        },
+        vacant:()=>note('Marca solo los puestos que deseas inactivar. Si se inactivan todas las combinaciones de un puesto, también se inactivará en SIRCE. Se conserva el historial.')+(catalogs.vacancies.map(vacancyChoice).join('')||empty)
+      };
+      const buttons=Object.entries(activeTabs).map(([key,title])=>
+        (key==='jobs'?'<span class="ei-category">Catálogos</span>':'')+
+        '<button type="button" role="tab" aria-controls="ei-panel" aria-selected="'+(key===importTab)+'" id="ei-'+key+'" data-review-tab="'+key+'">'+title+
+        (key==='summary'?'':'<span>'+counts[key]+'</span>')+'</button>').join('');
+      importDetails.innerHTML='<div class="ei-layout">'+(confirm?'':'<div class="ei-tabs" role="tablist" aria-label="Actualizaciones" aria-orientation="vertical">'+buttons+'</div>')+
+        '<section id="ei-panel" '+(confirm?'class="ei-final"':'role="tabpanel" aria-labelledby="ei-'+importTab+'"')+'><h3>'+
+        (confirm?'Confirmar la carga':importTab==='summary'?'Resumen de la carga':importTab==='areas'?'Departamentos nuevos':importTab==='jobs'?'Puestos nuevos y clasificación':activeTabs[importTab])+'</h3>'+panels[importTab]()+'</section></div>';
+      reviewButton.hidden=false;
+      reviewButton.className='button '+(confirm?'outline':'primary');
+      reviewButton.textContent=confirm?'Volver':missing?(missing===1?'Clasificar puesto':'Clasificar puestos'):'Revisar cambios';
+      importApply.hidden=!confirm;
+      importApply.disabled=!confirm||!!missing;
+      $('#employee-import-complete').disabled=confirm;
+    }
+    function switchImportTab(tab){
+      if(savingEmployees||employeeImportMode!=='active'||!employeeImportRows)return;
+      if(!currentPreview)return;
+      importTab=tab;
+      activeImportReview(...currentPreview);
+      const target=$('#ei-'+tab)||reviewButton;
+      target.focus({preventScroll:true});
+      if(window.innerWidth<720)$('#ei-panel')?.scrollIntoView({block:'nearest'});
+    }
+    importDetails.addEventListener('click',event=>{
+      const button=event.target.closest('[data-review-tab]');
+      if(button)switchImportTab(button.dataset.reviewTab);
+    });
+    importDetails.addEventListener('keydown',event=>{
+      if(!event.target.matches('[role="tab"]'))return;
+      const step={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1}[event.key];
+      if(!step)return;
+      event.preventDefault();
+      const keys=Object.keys(activeTabs);
+      switchImportTab(keys[(keys.indexOf(importTab)+step+keys.length)%keys.length]);
+    });
+    reviewButton.addEventListener('click',()=>{
+      if(importTab==='confirm')return switchImportTab('summary');
+      const plan=previewEmployeeImport();
+      if(!plan||plan.errors.length)return;
+      if(!plan.catalogs.missing.length)return switchImportTab('confirm');
+      switchImportTab('jobs');
+      const first=[...importDetails.querySelectorAll('[data-import-class]')].find(el=>!el.value);
+      first?.focus();
+    });
     function previewEmployeeImport(){
       if(!employeeImportRows)return;
-      const complete=$('#employee-import-complete').checked,plan=planEmployeeImport(employees,employeeImportRows,{mode:employeeImportMode,company:employeeImportMode==='active'?'SAMARA':activeEmployeeCompany,complete},positions,matrixPositions);
+      const complete=$('#employee-import-complete').checked,plan=planEmployeeImport(employees,employeeImportRows,{mode:employeeImportMode,company:employeeImportMode==='active'?'SAMARA':activeEmployeeCompany,complete,skippedSchools},positions,matrixPositions);
       $('#employee-import-summary').textContent=plan.errors.length?'No se guardará nada. Corrige:\n'+plan.errors.join('\n'):'Empresa: '+(employeeImportMode==='active'?'SAMARA':activeEmployeeCompany)+' · '+plan.added+' nuevos · '+plan.updated+' actualizados · '+plan.activated+' activados · '+plan.deactivated+' marcados como baja/inactivos.'+(employeeImportMode==='active'&&complete?' Los ausentes de esta empresa quedarán inactivos; no se borran registros.':' Los empleados que no aparecen conservan su estado.');
       const catalogs=employeeImportPositionReview(plan.next,positions,matrixPositions,matrixDepartments,employeeImportClasses,[...employeeImportInactive]),changes=employeeImportChanges(employees,catalogs.next);
-      $('#employee-import-details').innerHTML=plan.errors.length?'':
+      const active=employeeImportMode==='active';
+      importDialog.classList.toggle('ei-active',active);
+      $('#employee-import-summary').hidden=active&&!plan.errors.length;
+      $('#employee-import-position-review').hidden=active;
+      $('#employee-import-complete').disabled=false;
+      reviewButton.hidden=true;
+      importApply.hidden=active;
+      importApply.disabled=!!plan.errors.length||!!catalogs.missing.length;
+      currentPreview=null;
+      $('#employee-import-class-message').hidden=false;
+      if(active){
+        $('#employee-import-position-review').textContent='';
+        if(plan.errors.length)importDetails.textContent='';
+        else{
+          currentPreview=[plan,catalogs,changes,complete];
+          activeImportReview(...currentPreview);
+        }
+      }else{
+        $('#employee-import-details').innerHTML=plan.errors.length?'':
         '<p>Se sincronizarán los puestos y departamentos del personal activo SAMARA. Las ocupaciones SIRCE existentes se conservan; los puestos nuevos quedan pendientes de asignar ocupación SIRCE.</p>'+
         '<p><b>Catálogos nuevos:</b> '+catalogs.additions.jobs.length+' puestos, '+catalogs.additions.departments.length+' departamentos y '+catalogs.additions.matrix.length+' combinaciones puesto/departamento. Los catálogos inactivos utilizados por activos se reactivarán.</p>'+
         ['Baja','Alta nueva','Reactivación','Actualización'].map(type=>{const rows=changes.filter(item=>item.type===type);return '<details open><summary>'+type+' ('+rows.length+')</summary>'+rows.map(({employee,fields})=>'<article class="employee-change"><b>'+escapeHtml(employee.no+' · '+fullEmployeeName(employee))+'</b><p>'+escapeHtml(employee.position+' · '+employee.department)+'</p>'+fields.map(field=>'<div>'+escapeHtml(field.label)+': <del>'+escapeHtml(field.before)+'</del> → <strong>'+escapeHtml(field.after)+'</strong></div>').join('')+'</article>').join('')+'</details>';}).join('');
-      $('#employee-import-position-review').innerHTML=plan.errors.length?'':'<h3>Clasificación de los puestos del personal activo</h3><p>Selecciona Directo (D) o Indirecto (I) por puesto y departamento. Se aplicará al personal activo de esa combinación y a la matriz.</p>'+catalogs.rows.map(row=>'<label class="import-position-choice"><span><b>'+escapeHtml(row.job)+'</b><small>'+escapeHtml(row.department)+' · '+row.count+' activos</small></span><select data-import-class="'+escapeHtml(row.id)+'" aria-label="Clasificación de '+escapeHtml(row.job+' · '+row.department)+'"><option value="">Selecciona clasificación</option><option value="D" '+(row.classification==='D'?'selected':'')+'>D · Directo</option><option value="I" '+(row.classification==='I'?'selected':'')+'>I · Indirecto</option></select></label>').join('')+
-        '<h3>Puestos sin personal activo</h3><p>Se conservan los puestos, sus cursos y sus datos. Marca solo los que deseas pasar a inactivos. Si todas las combinaciones de un puesto quedan inactivas, también se marcará inactivo en Puestos en SIRCE.</p>'+(catalogs.vacancies.map(row=>'<label class="import-vacancy-choice"><input type="checkbox" data-import-inactive="'+escapeHtml(row.id)+'" '+(employeeImportInactive.has(row.id)?'checked':'')+'><span>Pasar a inactivo: <b>'+escapeHtml(row.job)+'</b> · '+escapeHtml(row.department)+'</span></label>').join('')||'<p>No hay puestos pendientes de revisar.</p>');
-      $('#employee-import-class-message').textContent=catalogs.missing.length&&!plan.errors.length?'Falta seleccionar la clasificación de '+catalogs.missing.length+' combinaciones de puesto/departamento.':'';
-      $('#employee-import-apply').disabled=!!plan.errors.length||!!catalogs.missing.length;return {...plan,next:catalogs.next,catalogs};
+      $('#employee-import-position-review').innerHTML=plan.errors.length?'':'<h3>Clasificación de los puestos del personal activo</h3><p>Selecciona Directo (D) o Indirecto (I) por puesto y departamento. Se aplicará al personal activo de esa combinación y a la matriz.</p>'+catalogs.rows.map(row=>positionChoice(row)).join('')+
+        '<h3>Puestos sin personal activo</h3><p>Se conservan los puestos, sus cursos y sus datos. Marca solo los que deseas pasar a inactivos. Si todas las combinaciones de un puesto quedan inactivas, también se marcará inactivo en Puestos en SIRCE.</p>'+(catalogs.vacancies.map(vacancyChoice).join('')||'<p>No hay puestos pendientes de revisar.</p>');
+      }
+      const missing=catalogs.missing.length;
+      $('#employee-import-class-message').textContent=missing&&!plan.errors.length?
+        (missing===1?'Falta clasificar una combinación de puesto y departamento.':'Faltan por clasificar '+missing+' combinaciones de puesto y departamento.'):'';
+      return {...plan,next:catalogs.next,catalogs};
     }
     function openEmployeeImport(mode){
       employeeImportMode=mode;employeeImportClasses={};employeeImportInactive=new Set();$('#employee-file').value='';$('#employee-file').click();
@@ -2355,24 +2530,61 @@ function normalizePersonNames(key, value) {
       try{
         const rows=file.name.toLowerCase().endsWith('.xlsx')?await readXlsx(file):parseCsv(await ssCsvText(file));
         employeeImportRows=rowsToEmployees(rows,{active:employeeImportMode==='active'});
+        importTab='summary';skippedSchools.clear();employeeImportClasses=Object.create(null);employeeImportInactive.clear();
         $('#employee-import-title').textContent=employeeImportMode==='active'?'Cargar empleados activos':'Cargar empleados';
         $('#employee-import-scope').textContent='Empresa de esta carga: '+(employeeImportMode==='active'?'SAMARA':activeEmployeeCompany)+'. Revisa las altas, cambios de estado y departamentos antes de aplicar.';
+        if(employeeImportMode==='active')$('#employee-import-scope').textContent='SAMARA · '+employeeImportRows.length+' empleados en el archivo';
         $('#employee-import-complete-wrap').hidden=employeeImportMode!=='active';$('#employee-import-complete').checked=true;
         $('#employee-import-dialog').showModal();previewEmployeeImport();
       }catch(error){toast(error.message);}finally{event.target.value='';}
     });
-    $('#employee-import-complete').addEventListener('change',()=>{employeeImportInactive.clear();previewEmployeeImport();});
-    $('#employee-import-position-review').addEventListener('change',event=>{const scrollTop=event.currentTarget.scrollTop;if(event.target.matches('[data-import-class]'))employeeImportClasses[event.target.dataset.importClass]=event.target.value;if(event.target.matches('[data-import-inactive]')){const id=event.target.dataset.importInactive;if(event.target.checked)employeeImportInactive.add(id);else employeeImportInactive.delete(id);}previewEmployeeImport();$('#employee-import-position-review').scrollTop=scrollTop;});
+    $('#employee-import-complete').addEventListener('change',()=>{
+      employeeImportInactive.clear();importTab='summary';previewEmployeeImport();
+    });
+    importDialog.addEventListener('change',event=>{
+      const el=event.target;
+      if(!el.matches('[data-import-class],[data-import-inactive],[data-school-row]'))return;
+      const viewport=$('#ei-panel')||$('#employee-import-position-review');
+      const scroll=viewport.scrollTop;
+      const controls=[...viewport.querySelectorAll('input,select')],index=controls.indexOf(el);
+      if(el.matches('[data-import-class]'))employeeImportClasses[el.dataset.importClass]=el.value;
+      if(el.matches('[data-import-inactive]')){
+        const id=el.dataset.importInactive;
+        if(el.checked)employeeImportInactive.add(id);else employeeImportInactive.delete(id);
+      }
+      if(el.matches('[data-school-row]')){
+        const row=Number(el.dataset.schoolRow);
+        if(el.checked)skippedSchools.delete(row);else skippedSchools.add(row);
+      }
+      previewEmployeeImport();
+      const current=$('#ei-panel')||$('#employee-import-position-review');
+      current.scrollTop=scroll;
+      current.querySelectorAll('input,select')[index]?.focus({preventScroll:true});
+    });
+    importDialog.addEventListener('close',()=>{
+      currentPreview=null;employeeImportRows=null;skippedSchools.clear();
+    });
+    importDialog.addEventListener('cancel',event=>{if(savingEmployees)event.preventDefault();});
     $('#employee-import-apply').addEventListener('click',async event=>{
-      const button=event.target;if(button.disabled)return;button.disabled=true;
+      const button=event.currentTarget;
+      if(button.disabled||savingEmployees||(employeeImportMode==='active'&&importTab!=='confirm'))return;
+      const plan=previewEmployeeImport();
+      if(!plan||plan.errors.length||plan.catalogs.missing.length)return;
+      savingEmployees=true;
+      importDialog.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled)').forEach(el=>{el.dataset.saving='true';el.disabled=true;});
       try{
-        const plan=previewEmployeeImport();button.disabled=true;if(!plan||plan.errors.length||plan.catalogs.missing.length)return;
         const draft=normalizePersonNames('samara.employees.v2',plan.next);
         const catalogs=plan.catalogs;
         await persistCollections({'samara.employees.v2':draft,'samara.positions.v2':catalogs.jobs,'samara.matrixPositions.v2':catalogs.matrix,'samara.matrixDepartments.v1':catalogs.departments});
         employees=draft;positions=catalogs.jobs;matrixPositions=catalogs.matrix;matrixDepartments=catalogs.departments;renderMatrixDepartments();
         renderPeople();renderPositions();renderMatrix();$('#employee-import-dialog').close();employeeImportRows=null;toast('Carga de empleados guardada.');
-      }catch(error){$('#employee-import-summary').textContent='No se guardó: '+error.message;}finally{button.disabled=false;}
+      }catch(error){
+        $('#employee-import-summary').hidden=false;
+        $('#employee-import-summary').textContent='No se guardó: '+error.message;
+      }finally{
+        savingEmployees=false;
+        importDialog.querySelectorAll('[data-saving]').forEach(el=>{delete el.dataset.saving;el.disabled=false;});
+      }
     });
     $('#people-export').addEventListener('click',()=>exportCsv('empleados-samara.csv',[['Número','# de CURP','Nombre(s)','Apellido Paterno','Apellido Materno','Puesto','Estudios','Tipo Doc. Probatorio','Tipo de Institución','Departamento','Planta','Tipo de Contrato','Inicio Contrato','Fecha final del Contrato','Clasificación','Estado','Empresa','Fecha de ingreso','Nivel RIO'],...employees.map(e=>[e.no,e.curp,e.names,e.paternal,e.maternal,e.position,e.studies,e.proofDocType,e.institutionType,e.department||'',employeePlant(e),SamaraEvaluations.contractLabel(e),e.contractStart||'',e.contractEnd||'',e.classification||'',employeeIsActive(e)?'Activo':'Inactivo',employeeCompany(e),e.hireDate||'',e.rioLevel||''])]));
     $('#add-instructor').addEventListener('click', () => openInstructorEditor('', activeInstructorModule));
