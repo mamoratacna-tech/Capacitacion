@@ -5,7 +5,7 @@ const root=path.join(__dirname,'../SAMARA/ACTUALIZAR');function include(name){
  return fs.readFileSync(fs.existsSync(file)?file:path.join(root,'../SOLO_SI_NO_EXISTEN',name+'.html'),'utf8');
 }
 const libraryBody='window.__resourceLoads=(window.__resourceLoads||0)+1;',libraryIntegrity='sha384-'+crypto.createHash('sha384').update(libraryBody).digest('base64');
-const html=include('Index').replace(/<\?!= include\('([^']+)'\); \?>/g,(_,name)=>include(name)).replace(/<\?= initialView \?>/g,'dashboard').replace(/<script\b[^>]*\bsrc=[^>]*>[\s\S]*?<\/script>/gi,'');
+const html=include('Index').replace(/<\?!= include\('([^']+)'\); \?>/g,(_,name)=>name==='App'?'':include(name)).replace(/<\?= initialView \?>/g,'dashboard').replace(/<script\b[^>]*\bsrc=[^>]*>[\s\S]*?<\/script>/gi,'');
 (async()=>{let slow=false,resourceActive=0,resourcePeak=0,resourceRequests=0;const server=createServer(html.replace('</head>',['a','b','c'].map(name=>'<script src="https://samara.test/library-'+name+'.js" integrity="'+libraryIntegrity+'"></script>').join('')+'</head>'));server.call('prepararAccesoSAMARA');const code=server.logs.pop().split(': ').pop();const db={state:{'samara.demoEmployees.v1':true,'samara.attendanceMigration.v1':true,'samara.employees.v2':[],'samara.positions.v2':[],'samara.matrixPositions.v2':[],'samara.courses.v2':[]},revision:1};
  server.context.api_loadAppState=(token)=>{server.context.authRequire_(token);return structuredClone(db);};
  const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});const page=await browser.newPage();const errors=[],calls=[];page.on('pageerror',error=>errors.push(error.message));

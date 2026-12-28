@@ -16,7 +16,10 @@ Se mantuvo la mayúscula de `Diagnostico.gs` del repositorio.
 
 [Descargar la actualización](descargas/SAMARA_RESUMEN_DEPARTAMENTOS.zip) · [Instalación](SAMARA/RESUMEN_DEPARTAMENTOS.txt)
 
-Si ya instalaste el resumen por departamento, actualiza solo [Acceso.html](SAMARA/ACTUALIZAR/Acceso.html) para limitar la espera al entrar. En la primera instalación del resumen, actualiza también App.html y Resumen.html.
+Si aparece «App.html no inició» tras actualizar App, Resumen y Acceso, usa
+[UsuariosServidor.gs](SAMARA/ACTUALIZAR/UsuariosServidor.gs) y verifica que
+App.html esté completo. El servidor inserta App después de procesar Index.
+Para instalar el resumen por primera vez, usa los cuatro archivos del paquete.
 Selecciona **Todos los meses** para ver el total anual o abre un
 departamento para consultar su detalle.
 
