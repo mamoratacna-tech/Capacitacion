@@ -2,9 +2,12 @@ SAMARA · Resumen por departamento
 
 Instalación en el proyecto actual de Google Apps Script
 
-1. Conserva una copia de App.html y Resumen.html antes de sustituirlos.
+Si ya actualizaste App.html y Resumen.html, sustituye solo Acceso.html.
+Si instalas el resumen por primera vez, usa los tres archivos.
+
+1. Conserva una copia de los archivos que vas a sustituir.
 2. Abre cada archivo descargado con un editor de texto. Copia todo su
-   contenido en el archivo del mismo nombre en Apps Script y guarda ambos.
+   contenido en el archivo del mismo nombre en Apps Script y guarda.
 3. En Implementar → Gestionar implementaciones, edita la implementación
    existente, selecciona Nueva versión y pulsa Implementar.
 4. Recarga la aplicación y entra en Resumen. Selecciona el año del programa
@@ -22,3 +25,8 @@ se muestran los cursos programados ese mes con su avance acumulado al
 corte. El indicador superior de avance sigue mostrando el programa anual.
 
 No hay que modificar hojas, permisos, propiedades ni archivos .gs.
+
+Si una descarga de Excel o PDF tarda más de dos segundos, el resumen
+puede abrirse mientras la descarga continúa. Si aparece un aviso sobre
+App.html o Resumen.html, vuelve a copiar el archivo indicado completo
+desde la vista Raw de GitHub y publica una nueva versión.

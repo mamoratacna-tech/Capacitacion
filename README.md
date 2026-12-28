@@ -2,7 +2,7 @@
 
 Aplicación para gestionar cursos, personal, instructores, CMCAP, asistencia y reportes.
 La base de trabajo proviene de los 28 archivos de `Capacitación - Samara.zip`.
-El contenido de cada archivo se conserva tal como se recibió.
+La versión original se conserva en el historial de Git (0db82b8).
 
 - [Código de la aplicación](SAMARA/ACTUALIZAR) · 24 archivos.
 - [Catálogos originales](SAMARA/SOLO_SI_NO_EXISTEN) · datos iniciales y áreas temáticas SIRCE.
@@ -16,8 +16,8 @@ Se mantuvo la mayúscula de `Diagnostico.gs` del repositorio.
 
 [Descargar la actualización](descargas/SAMARA_RESUMEN_DEPARTAMENTOS.zip) · [Instalación](SAMARA/RESUMEN_DEPARTAMENTOS.txt)
 
-Sustituye App.html y Resumen.html para consultar el avance por departamento
-del curso. Selecciona **Todos los meses** para ver el total anual o abre un
+Si ya instalaste el resumen por departamento, actualiza solo [Acceso.html](SAMARA/ACTUALIZAR/Acceso.html) para limitar la espera al entrar. En la primera instalación del resumen, actualiza también App.html y Resumen.html.
+Selecciona **Todos los meses** para ver el total anual o abre un
 departamento para consultar su detalle.
 
 ## Descargar los archivos

@@ -15,12 +15,68 @@
   const parsed=new DOMParser().parseFromString(html,'text/html'),scripts=[...parsed.querySelectorAll('script')];scripts.forEach(script=>script.remove());
   document.head.replaceChildren(...[...parsed.head.childNodes].map(node=>document.importNode(node,true)));
   document.body.replaceChildren(...[...parsed.body.childNodes].map(node=>document.importNode(node,true)));
+  const loading=$('cloud-loading');
+  function startupError(message){
+   if(!loading||!loading.isConnected)return;
+   const text=document.createElement('p'),retry=document.createElement('button');
+   text.textContent=message;
+   retry.type='button';retry.className='button primary';retry.textContent='Volver a cargar';
+   retry.onclick=()=>location.reload();
+   (loading.querySelector('.cloud-card')||loading).replaceChildren(text,retry);
+  }
   const resources=window.SAMARA_RESOURCE_PROMISES||(window.SAMARA_RESOURCE_PROMISES=new Map());
-  await Promise.all(scripts.filter(script=>script.src).map(original=>{
+  const downloads=scripts.filter(script=>script.src).map(original=>{
    if(resources.has(original.src))return resources.get(original.src);
-   const pending=new Promise(resolve=>{const script=document.createElement('script');for(const attribute of original.attributes)script.setAttribute(attribute.name,attribute.value);script.async=true;script.onload=resolve;script.onerror=()=>{resources.delete(original.src);resolve();};document.body.append(script);});resources.set(original.src,pending);return pending;
-  }));
-  for(const original of scripts.filter(script=>!script.src)){const script=document.createElement('script');for(const attribute of original.attributes)script.setAttribute(attribute.name,attribute.value);script.textContent=original.textContent;document.body.append(script);}
+   const pending=new Promise(resolve=>{
+    const script=document.createElement('script');
+    for(const attribute of original.attributes)script.setAttribute(attribute.name,attribute.value);
+    script.async=true;
+    script.onload=()=>{
+     // El lector puede llegar después de la configuración incluida en JSZip.html.
+     const worker=window.pdfjsLib?.GlobalWorkerOptions;
+     if(worker&&!worker.workerSrc&&original.src.endsWith('/build/pdf.min.js')){
+      worker.workerSrc=original.src.replace('/pdf.min.js','/pdf.worker.min.js');
+     }
+     resolve();
+    };
+    script.onerror=()=>{resources.delete(original.src);resolve();};
+    document.body.append(script);
+   });
+   resources.set(original.src,pending);
+   return pending;
+  });
+  // Excel y PDF son opcionales al abrir el resumen. Mantener las descargas en curso.
+  if(downloads.length){
+   let timer;
+   await Promise.race([Promise.all(downloads),new Promise(resolve=>{timer=setTimeout(resolve,2000);})]);
+   clearTimeout(timer);
+  }
+  const inline=scripts.filter(script=>!script.src);
+  let current='',failure='';
+  function recordError(event){
+   if(current&&!failure)failure=current+(event.lineno?' (línea '+event.lineno+')':'');
+  }
+  window.addEventListener('error',recordError);
+  try{
+   for(const original of inline){
+    const source=original.textContent;
+    current=source.includes('window.SamaraDashboard=')?'Resumen.html':source.includes('api_loadAppState')?'App.html':'';
+    const script=document.createElement('script');
+    for(const attribute of original.attributes)script.setAttribute(attribute.name,attribute.value);
+    script.textContent=source;
+    document.body.append(script);
+    if(failure)break;
+   }
+  }finally{window.removeEventListener('error',recordError);}
+  if(!loading||!loading.isConnected)return;
+  if(failure){
+   startupError('No se pudo ejecutar '+failure+'. Revisa que el archivo esté completo en Apps Script y publica una nueva versión.');
+  }else if(window.SAMARA_ENTRY?.bootstrap){
+   // App consume los datos de inicio de forma síncrona antes de retirar el aviso.
+   startupError('App.html no inició. Comprueba que copiaste el archivo completo, incluidas las etiquetas de script, y publica una nueva versión.');
+  }else{
+   setTimeout(()=>startupError('Google tardó demasiado en entregar los datos. Vuelve a cargar la aplicación.'),30000);
+  }
  }
  window.SamaraEntry={render:renderApp};
  async function openApp(session){sessionStorage.setItem('samara.session',session.token);const entry=session.html?session:await call('api_authResume',session.token);window.SAMARA_ENTRY={user:entry.user,bootstrap:entry.bootstrap};await renderApp(entry.html);}
