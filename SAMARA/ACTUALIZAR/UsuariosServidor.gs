@@ -47,28 +47,7 @@ function api_authLogin(username,key){return authLocked_(()=>{const name=String(u
 function api_authSetup(code,adminCredential,coordinatorCredential){return authLocked_(()=>{const limit=authThrottle_('initial-setup');const setup=JSON.parse(authProps_().getProperty('SAMARA_SETUP')||'null');if(authUsers_().length||!setup||setup.expires<Date.now()||!authEqual_(setup.hash,authHash_(String(code||'')))){limit.state.count++;limit.cache.put(limit.key,JSON.stringify(limit.state),900);throw Error('Código inválido, vencido o configuración ya realizada.');}const admin=authCredential_(adminCredential),coordinator=authCredential_(coordinatorCredential);const users=[{id:Utilities.getUuid(),username:'recursos.humanos',name:'RECURSOS HUMANOS',role:'admin',active:true,version:1,...admin},{id:Utilities.getUuid(),username:'coordinador.cmcap',name:'COORDINADOR CMCAP',role:'coordinator',active:true,version:1,...coordinator}];const props={};users.forEach(user=>props[AUTH_USERS_PREFIX_+user.id]=JSON.stringify(user));authProps_().setProperties(props);authProps_().deleteProperty('SAMARA_SETUP');limit.cache.remove(limit.key);return authSession_(users[0]);});}
 function api_authMe(token){return authPublic_(authRequire_(token));}
 function api_authLogout(token){if(typeof token==='string'){CacheService.getScriptCache().remove('auth-session-'+authHash_(token));authProps_().deleteProperty('SAMARA_SESSION_'+authHash_(token));}return true;}
-function api_authPage(token){
-  authRequire_(token);
-  authRendering_=true;
-  try{
-    // App es código estático del proyecto. Se integra después de evaluar la
-    // plantilla para que HtmlService no procese su JavaScript como marcado.
-    const index=HtmlService.createTemplateFromFile('Index').getRawContent();
-    const slot=/<\?!=\s*include\(\s*['"]App['"]\s*\)\s*;?\s*\?>/g;
-    if((index.match(slot)||[]).length!==1)throw Error('Index.html debe incluir App una sola vez. Revisa el final de Index.html.');
-    const app=include('App').trim();
-    if(!/^<script\s*>/i.test(app)||!/<\/script>$/i.test(app)||!app.includes('api_loadAppState')||!app.includes('SamaraDashboard.init')){
-      throw Error('App.html no contiene el inicio y fin esperados. Se leyeron '+app.split(/\r?\n/).length+' líneas. Reemplaza App.html con el archivo de texto completo.');
-    }
-    const t=HtmlService.createTemplate(index.replace(slot,''));
-    t.initialView='dashboard';
-    t.appUrl=ScriptApp.getService().getUrl();
-    const page=t.evaluate().getContent();
-    const end=page.toLowerCase().lastIndexOf('</body>');
-    if(end<0)throw Error('Falta el cierre de la página generada. Revisa Index.html.');
-    return page.slice(0,end)+'\n'+app+'\n'+page.slice(end);
-  }finally{authRendering_=false;}
-}
+function api_authPage(token){authRequire_(token);authRendering_=true;try{const t=HtmlService.createTemplateFromFile('Index');t.initialView='dashboard';t.appUrl=ScriptApp.getService().getUrl();return t.evaluate().getContent();}finally{authRendering_=false;}}
 function api_usersList(token){authRequire_(token,true);return authUsers_().map(authPublic_);}
 function api_usersSave(input,token){return authLocked_(()=>{const actor=authRequire_(token,true);input=input||{};const users=authUsers_(),previous=users.find(user=>user.id===input.id);if(input.id&&!previous)throw Error('El usuario ya no existe.');const username=authUsername_(input.username),name=String(input.name||'').trim().toUpperCase();if(!name||name.length>120)throw Error('Escribe un nombre de hasta 120 caracteres.');if(!['admin','coordinator'].includes(input.role))throw Error('Rol inválido.');if(users.some(user=>user.username===username&&user.id!==input.id))throw Error('Ese usuario ya existe.');if(previous&&previous.id===actor.id&&(input.active===false||input.role!=='admin'))throw Error('No puedes desactivar ni quitar tu propio acceso de administración.');if(!previous&&users.length>=100)throw Error('Límite de 100 usuarios.');if((!previous||previous.username!==username)&&!input.credential)throw Error('Asigna una contraseña al crear o cambiar el usuario de acceso.');if(previous&&previous.role==='admin'&&(input.active===false||input.role!=='admin')&&!users.some(user=>user.id!==previous.id&&user.role==='admin'&&user.active))throw Error('Debe quedar al menos un administrador activo.');const credential=input.credential?authCredential_(input.credential):null,user={...(previous||{}),id:previous?previous.id:Utilities.getUuid(),username,name,role:input.role,permissions:authValidatePermissions_(input.permissions,input.role,previous),active:input.active!==false,version:(previous?previous.version:0)+1,...(credential||{})};authProps_().setProperty(AUTH_USERS_PREFIX_+user.id,JSON.stringify(user));CacheService.getScriptCache().remove('auth-fail-'+authHash_(username));return authPublic_(user);});}
 function api_usersDelete(id,token){return authLocked_(()=>{const actor=authRequire_(token,true);if(id===actor.id)throw Error('No puedes eliminar tu propio usuario.');const users=authUsers_(),target=users.find(user=>user.id===id);if(!target)throw Error('El usuario ya no existe.');if(target.role==='admin'&&target.active&&!users.some(user=>user.id!==id&&user.role==='admin'&&user.active))throw Error('Debe quedar un administrador activo.');notificationDelete_(target);authProps_().deleteProperty(AUTH_USERS_PREFIX_+id);return true;});}

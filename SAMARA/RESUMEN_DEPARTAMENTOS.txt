@@ -2,12 +2,8 @@ SAMARA · Resumen por departamento
 
 Instalación en el proyecto actual de Google Apps Script
 
-Si ya actualizaste App.html, Resumen.html y Acceso.html y aparece el aviso
-«App.html no inició», reemplaza UsuariosServidor.gs. Comprueba que App.html
-esté completo (3984 líneas, de <script> a </script>). Si tienes dudas, usa
-la copia de texto del paquete de recuperación.
-
-Si aún no instalaste el resumen, reemplaza los cuatro archivos incluidos.
+Si ya actualizaste App.html y Resumen.html, sustituye solo Acceso.html.
+Si instalas el resumen por primera vez, usa los tres archivos.
 
 1. Conserva una copia de los archivos que vas a sustituir.
 2. Abre cada archivo descargado con un editor de texto. Copia todo su
@@ -28,7 +24,7 @@ Un guion indica que no hay población asignada. Con un mes seleccionado
 se muestran los cursos programados ese mes con su avance acumulado al
 corte. El indicador superior de avance sigue mostrando el programa anual.
 
-Conserva las hojas, permisos, propiedades y cuentas. No ejecutes la instalación inicial.
+No hay que modificar hojas, permisos, propiedades ni archivos .gs.
 
 Si una descarga de Excel o PDF tarda más de dos segundos, el resumen
 puede abrirse mientras la descarga continúa. Si aparece un aviso sobre

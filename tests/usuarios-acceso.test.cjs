@@ -6,29 +6,7 @@ test('contraseña incorrecta se bloquea, sesiones expiran y logout revoca token'
 test('recuperación requiere código de propietaria, cambia clave y revoca sesiones',()=>{const s=createServer(),{admin}=s.setup();s.call('prepararRecuperacionSAMARA');const code=s.logs.pop().split(': ').pop(),credential=s.credential('Nueva contraseña segura 789');assert.throws(()=>s.call('api_authRecovery','falso','recursos.humanos',credential));const result=s.call('api_authRecovery',code,'recursos.humanos',credential);assert.equal(result.user.role,'admin');assert.throws(()=>s.call('api_authMe',admin.token));assert.throws(()=>s.call('api_authRecovery',code,'recursos.humanos',credential));});
 
 test('cambio de contraseña y desactivación invalidan claves y sesiones anteriores',()=>{const s=createServer(),{admin,b}=s.setup(),before=s.call('api_authLogin','coordinador.cmcap',b.key),target=s.call('api_usersList',admin.token).find(x=>x.role==='coordinator'),next=s.credential('Clave renovada para captura 999');s.call('api_usersSave',{...target,credential:next},admin.token);assert.throws(()=>s.call('api_authLogin',target.username,b.key));assert.throws(()=>s.call('api_authMe',before.token));const login=s.call('api_authLogin',target.username,next.key);s.call('api_usersSave',{...target,active:false},admin.token);assert.throws(()=>s.call('api_authMe',login.token));assert.throws(()=>s.call('api_authLogin',target.username,next.key));assert.throws(()=>s.call('api_usersSave',{username:'recursos.humanos',name:'Duplicado',role:'coordinator',credential:next},admin.token));});
-test('entrada agrupada valida sesión y comparte estado sin escribir ni rebajar permisos',()=>{const s=createServer('<body><main>APP</main></body>'),{admin,a}=s.setup();let reads=0;s.context.api_loadAppState=token=>{s.context.authRequire_(token);reads++;return {state:{'samara.courses.v2':[{code:'RH001'}]},revision:7};};assert.throws(()=>s.call('api_authResume','falso'));assert.equal(reads,0);const entry=s.call('api_authEnter','recursos.humanos',a.key);assert.equal(entry.user.role,'admin');assert.equal(entry.bootstrap.revision,7);assert.ok(entry.html.startsWith('<body><main>APP</main>'));assert.ok(entry.html.includes('api_loadAppState'));assert.equal(reads,1);assert.ok(!JSON.stringify(entry).includes('verifier'));const page=s.call('api_authLogoutPage',admin.token);assert.ok(page.includes('id="login-form"'));assert.throws(()=>s.call('api_authMe',admin.token));});
+test('entrada agrupada valida sesión y comparte estado sin escribir ni rebajar permisos',()=>{const s=createServer('<main>APP</main>'),{admin,a}=s.setup();let reads=0;s.context.api_loadAppState=token=>{s.context.authRequire_(token);reads++;return {state:{'samara.courses.v2':[{code:'RH001'}]},revision:7};};assert.throws(()=>s.call('api_authResume','falso'));assert.equal(reads,0);const entry=s.call('api_authEnter','recursos.humanos',a.key);assert.equal(entry.user.role,'admin');assert.equal(entry.bootstrap.revision,7);assert.equal(entry.html,'<main>APP</main>');assert.equal(reads,1);assert.ok(!JSON.stringify(entry).includes('verifier'));const page=s.call('api_authLogoutPage',admin.token);assert.ok(page.includes('id="login-form"'));assert.throws(()=>s.call('api_authMe',admin.token));});
 
 test('sesión persiste ante expulsión de caché, se renueva con actividad y logout revoca también el respaldo',()=>{const s=createServer(),{admin}=s.setup();s.evictCache();assert.equal(s.call('api_authMe',admin.token).id,admin.user.id);s.advance(8*60*60*1000);assert.equal(s.call('api_authMe',admin.token).id,admin.user.id);s.evictCache();s.advance(8*60*60*1000);assert.equal(s.call('api_authMe',admin.token).id,admin.user.id);s.call('api_authLogout',admin.token);s.evictCache();assert.throws(()=>s.call('api_authMe',admin.token),/AUTH_REQUIRED/);});
 test('límite absoluto de sesión no se prolonga con actividad',()=>{const s=createServer(),{admin}=s.setup();for(let i=0;i<16;i++){s.advance(10*60*60*1000);s.call('api_authMe',admin.token);}s.advance(9*60*60*1000);assert.throws(()=>s.call('api_authMe',admin.token),/AUTH_REQUIRED/);});
-
-test('el servidor autentica antes de leer la página e inserta App íntegra una sola vez tras procesar Index',()=>{
- const s=createServer(),{admin}=s.setup(),service=s.context.HtmlService;
- const app=fs.readFileSync('SAMARA/ACTUALIZAR/App.html','utf8').trim();
- let reads=0;
- service.createTemplate=source=>{
-  reads++;
-  assert.ok(!source.includes("include('App')"));
-  assert.ok(source.includes("include('Resumen')"));
-  assert.ok(!source.includes('api_loadAppState'));
-  return {evaluate:()=>({getContent:()=>'<html><body>contenido</body></html>'})};
- };
- assert.throws(()=>s.call('api_authPage','sin-sesion'));
- assert.equal(reads,0);
- assert.equal(s.call('api_authPage',admin.token),'<html><body>contenido\n'+app+'\n</body></html>');
- assert.equal(reads,1);
- assert.throws(()=>s.call('include','App'));
- const original=service.createTemplateFromFile;
- service.createTemplateFromFile=name=>name==='App'?{getRawContent:()=>app.slice(0,900)}:original(name);
- assert.throws(()=>s.call('api_authPage',admin.token),/App\.html.*líneas/);
- assert.throws(()=>s.call('include','App'));
-});
