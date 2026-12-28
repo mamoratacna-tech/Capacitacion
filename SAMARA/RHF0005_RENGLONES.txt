@@ -1,0 +1,29 @@
+SAMARA · RHF0005 con renglones de capacitación por periodo
+
+INSTALACIÓN
+1. Descomprime el ZIP. Abre los dos archivos HTML con un editor de texto.
+2. En Google Apps Script, reemplaza el contenido completo de cada archivo
+   por el de su homónimo. Usa los dos archivos de la misma versión.
+
+   DatosImpresionEvaluaciones.html
+   Contiene las plantillas en una sola línea larga. Copia todo el contenido,
+   desde la primera llave hasta la última. No agregues etiquetas HTML.
+
+   ImpresionEvaluaciones.html
+   Copia desde <style> hasta </script>, incluidas las etiquetas.
+
+3. Guarda el proyecto. Ve a Implementar → Administrar implementaciones.
+   Edita la aplicación web, elige Nueva versión y pulsa Implementar.
+4. Vuelve a abrir SAMARA y revisa en Evaluaciones la vista previa del RHF0005.
+
+USO
+El formato mantiene los cuatro renglones originales como mínimo. Agrega
+renglones de FECHA y CAPACITACIÓN según los cursos del periodo evaluado.
+Se conservan las reglas de listas validadas y asistencias con firma.
+Los nombres largos pueden ocupar más de una línea.
+
+Si falta espacio, los cursos continúan dentro del RHF0005 con la misma
+numeración de páginas. Los comentarios, las fechas y las cuatro firmas
+quedan juntos al final. No se requiere modificar las hojas de cálculo.
+Los formatos de personal indirecto que usan Performance Review o evaluación
+de mitad de periodo conservan su anexo.

@@ -12,6 +12,14 @@ Se usaron los nombres `Acceso.html` para `Acesso.html` y `CatalogoSIRCE.html`
 para `CategoriaSIRCE.html`, tal como los solicitan Code.gs e Index.html.
 Se mantuvo la mayúscula de `Diagnostico.gs` del repositorio.
 
+## Renglones de capacitación en RHF0005
+
+[Descargar los dos archivos](descargas/SAMARA_RHF0005_RENGLONES.zip) · [Instalación y uso](SAMARA/RHF0005_RENGLONES.txt)
+
+La vista previa e impresión del RHF0005 conservan los renglones de **FECHA**
+y **CAPACITACIÓN**. Los cursos adicionales continúan en el mismo formato.
+Las firmas y los comentarios permanecen juntos al final.
+
 ## Revisión y descarga SIRCE
 
 [Descargar los tres archivos](descargas/SAMARA_REVISION_SIRCE.zip) · [Instalación y uso](SAMARA/REVISION_SIRCE.txt)

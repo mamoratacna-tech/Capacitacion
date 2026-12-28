@@ -14,7 +14,105 @@ function textFor(font,value){return [...String(value??'').replace(/[\r\n\t]+/g,'
 function lines(font,text,size,width){const out=[];let line='';for(const word of text.split(/\s+/)){if(!word)continue;const next=line?line+' '+word:word;if(font.widthOfTextAtSize(next,size)<=width){line=next;continue;}if(line)out.push(line);line='';if(font.widthOfTextAtSize(word,size)<=width){line=word;continue;}for(const c of word){if(line&&font.widthOfTextAtSize(line+c,size)>width){out.push(line);line='';}line+=c;}}if(line)out.push(line);return out;}
 function drawField(page,font,field,value){const text=textFor(font,value);if(!text)return;let size=field.size||numberFont,rows=lines(font,text,size,field.w);while(size>5.5&&rows.length*size*1.15>field.h){size-=.25;rows=lines(font,text,size,field.w);}const height=page.getHeight();rows.forEach((line,i)=>{const width=font.widthOfTextAtSize(line,size),x=field.x+(field.align==='center'?(field.w-width)/2:0);page.drawText(line,{x,y:height-field.y-size-i*size*1.15,size,font,color:PDFLib.rgb(.06,.09,.12)});});}
 // All layout coordinates below use a top-left origin, in points on Letter paper.
-function appendTrainingPages(doc,font,bold,row,training,{indirect=false,entries=training.courses.map((course,i)=>({...course,number:i+1}))}={}){
+// En el RHF0005 se conservan los renglones originales de 15 pt. Una línea
+// adicional del nombre ocupa 10 pt. El cierre de 368 pt siempre va completo.
+function rhfSheets(font,courses){
+ const rows=courses.map(course=>({
+  date:dateText(course.date),parts:lines(font,textFor(font,course.name),7.8,342)
+ }));
+ while(rows.length<4)rows.push({date:'',parts:[]});
+ const height=r=>15+10*Math.max(0,r.parts.length-1);
+ const sheets=[];
+ let remaining=rows.reduce((sum,r)=>sum+height(r),0),index=0;
+ while(index<rows.length){
+  // En las hojas siguientes el encabezado de identificación es más corto.
+  const first=!sheets.length,start=first?171:143;
+  const room=754-start,finalRoom=room-368,normalRoom=room-45;
+  const sheet=[];
+  sheets.push(sheet);
+  if(remaining<=finalRoom){sheet.push(...rows.slice(index));break;}
+  let used=0;
+  while(index<rows.length){
+   const row=rows[index],h=height(row);
+   // Si caben los restantes con las firmas, se procura reservar al menos
+   // cuatro cursos al final y mantener el alto de la hoja original.
+   if(sheet.length && remaining<=240 && (used>=390 || rows.length-index<=4))break;
+   if(sheet.length && (used+h>normalRoom || index===rows.length-1))break;
+   if(h>normalRoom || index===rows.length-1){
+    // Caso excepcional de un solo nombre que ocupa más de una página.
+    // La continuación no repite la fecha ni cuenta como otro curso.
+    const count=Math.min(Math.floor((normalRoom-5)/10),row.parts.length-5);
+    const part={...row,parts:row.parts.slice(0,count)};
+    sheet.push(part);
+    rows[index]={continued:true,parts:row.parts.slice(count)};
+    remaining+=height(rows[index])-h;
+    break;
+   }
+   sheet.push(row);used+=h;remaining-=h;index++;
+  }
+ }
+ return sheets;
+}
+async function drawRHF(doc,font,bold,values,training){
+ const italic=await doc.embedFont(PDFLib.StandardFonts.HelveticaOblique);
+ const sheets=rhfSheets(font,training.courses),total=sheets.length+1;
+ const [front,conclusion,continuation,closing]=doc.getPages();
+ // Los bloques se recortan del formato institucional. El frente conserva
+ // sus campos y se retiran las hojas de trabajo antes de componer el resto.
+ const block=(p,from,to)=>doc.embedPage(p,{left:40,right:572,top:792-from,bottom:792-to});
+ const header=await block(conclusion,39,166);
+ const repeat=total>2?await block(continuation,39,111):null;
+ const footer=await block(closing,246,614);
+ for(let i=3;i>0;i--)doc.removePage(i);
+ const black=PDFLib.rgb(0,0,0);
+ let page=front;
+ const put=(x,y,text,size,face=font)=>page.drawText(text,{x,y:792-y,size,font:face,color:black});
+ const rule=(x,y,end,bottom,width)=>page.drawLine({start:{x,y:792-y},end:{x:end,y:792-bottom},thickness:width,color:black});
+ const sides=(from,to)=>[42.16,569.52].forEach(x=>rule(x,from,x,to,1.54));
+ const place=(part,y)=>page.drawPage(part,{x:40,y:792-y-part.height});
+ const number=(n,y)=>put(465.75,y,'PAGINA '+n+'/'+total,8.8,italic);
+ number(1,749.4);
+ sheets.forEach((rows,i)=>{
+  page=doc.addPage([612,792]);
+  place(i?repeat:header,24);
+  if(i){
+   put(52,112,'NO. EMPLEADO:',7.5);
+   drawField(page,font,{x:115,y:104.5,w:63,h:13,size:7.5},values.no);
+   put(182,112,'NOMBRE DEL EMPLEADO:',7.5);
+   drawField(page,font,{x:281,y:104.5,w:280,h:20,size:7.5},values.name);
+  }
+  const top=i?96:151;
+  let y=i?133:161;
+  put(43.1,y,'CAPACITACIÓN TOMADA POR EL TRABAJADOR',6.8,bold);
+  put(219,y,dateText(training.start)+' al '+dateText(training.end),7);
+  y+=16;
+  for(const row of rows){
+   if(row.continued)put(151,y,'(CONTINÚA)',7,italic);
+   else{
+    put(52,y,'FECHA:',7);put(86,y,row.date,7.8);put(151,y,'CAPACITACIÓN:',7);
+   }
+   row.parts.forEach((part,j)=>put(218,y+j*10,part,7.8));
+   y+=10*Math.max(0,row.parts.length-1);
+   rule(52,y+7.5,564,y+7.5,.45);y+=15;
+  }
+  if(i+1<sheets.length){
+   const end=y+39;
+   sides(top-.2,end);rule(41.39,end,570.29,end,1.54);
+   put(52,end-17,'CAPACITACIÓN TOMADA POR EL TRABAJADOR (CONTINÚA)',7,italic);
+   number(i+2,end-17);
+  }else{
+   const start=y-6;
+   sides(top-.2,start+.2);place(footer,start);
+   rule(42.16,start+259,42.16,start+274,1.54);
+   put(149.28,start+207.74,values.due,8.5);
+   const paper=total===2?' EN UNA SOLA HOJA':'';
+   put(59.84,start+336.6,'RECOMENDACIÓN, HACER LA IMPRESIÓN DEL FORMATO'+paper+' POR LOS DOS LADOS.',7,italic);
+   number(total,start+349.31);
+  }
+ });
+}
+function appendTrainingPages(doc,font,bold,row,training){
+ const entries=training.courses.map((course,i)=>({...course,number:i+1}));
  const {rgb}=PDFLib,W=532,X=40,BOTTOM=746,gray=rgb(.93,.93,.93),black=rgb(0,0,0),pages=[];
  const period=dateText(training.start)+' al '+dateText(training.end);
  let page,y;
@@ -30,9 +128,9 @@ function appendTrainingPages(doc,font,bold,row,training,{indirect=false,entries=
  function newPage(full=false){
   page=doc.addPage([612,792]);pages.push(page);y=30;
   cell(X,y,W,22,'SAMARA - Formato',{label:true,size:11,align:'center'});y+=22;
-  cell(X,y,W,22,indirect?'ANEXO DE CAPACITACIÓN Y REVISIÓN CMCAP':'RHF0005F · CONTINUACIÓN DE CAPACITACIÓN',{size:10,align:'center'});y+=22;
-  cell(X,y,W*.64,18,indirect?'No. Formato: N/A':'Continuación del RHF0005F',{size:8});cell(X+W*.64,y,W*.18,18,'Anexo',{size:8,align:'center'});cell(X+W*.82,y,W*.18,18,'Página '+pages.length,{size:8,align:'center'});y+=18;
-  page.drawText(indirect?'Personal indirecto · Performance Review / Mitad de periodo':'Capacitación tomada por el trabajador · '+window.SamaraEvaluations.evaluationType(row),{x:X,y:792-y-17,size:8.5,font,color:black});y+=30;
+  cell(X,y,W,22,'ANEXO DE CAPACITACIÓN Y REVISIÓN CMCAP',{size:10,align:'center'});y+=22;
+  cell(X,y,W*.64,18,'No. Formato: N/A',{size:8});cell(X+W*.64,y,W*.18,18,'Anexo',{size:8,align:'center'});cell(X+W*.82,y,W*.18,18,'Página '+pages.length,{size:8,align:'center'});y+=18;
+  page.drawText('Personal indirecto · Performance Review / Mitad de periodo',{x:X,y:792-y-17,size:8.5,font,color:black});y+=30;
   if(full){
    split('No.:',row.no,'Nombre:',row.employeeName);pair('Puesto:',row.position);pair('Dpto.:',row.department);split('Clasificación:',row.classification+' · '+(row.classification==='I'?'Indirecto':'Directo'),'Planta:',row.plant);pair('Tipo de evaluación:',window.SamaraEvaluations.evaluationType(row)||'');if(row.kind==='promotion'){pair(window.SamaraEvaluations.movementCode(row)==='leveling'?'Puesto que se conserva:':'Puesto propuesto:',row.proposedPosition);pair(window.SamaraEvaluations.movementCode(row)==='leveling'?'Dpto. actual:':'Dpto. propuesto:',row.proposedDepartment||'');if(row.proposedSalary)pair('Salario propuesto:',window.SamaraEvaluations.salaryText(row.proposedSalary));}pair('Periodo a evaluar:','Del '+period);
   }else{pair('Colaborador:',row.no+' · '+row.employeeName);pair('Periodo a evaluar:','Del '+period);}
@@ -40,7 +138,7 @@ function appendTrainingPages(doc,font,bold,row,training,{indirect=false,entries=
  const widths=[32,86,86,W-204];
  function courseHeader(){y+=16;cell(X,y,W,22,'Capacitación tomada por el trabajador durante el periodo evaluado',{label:true,size:9});y+=22;let x=X;['No.','Fecha','Clave','Capacitación'].forEach((t,i)=>{cell(x,y,widths[i],21,t,{label:true,size:9,align:'center'});x+=widths[i];});y+=21;}
  function courseRow(values,h){let x=X;values.forEach((v,i)=>{cell(x,y,widths[i],h,v,{size:9,vertical:'top',align:i<2?'center':'left'});x+=widths[i];});y+=h;}
- newPage(indirect);courseHeader();
+ newPage(true);courseHeader();
  if(!entries.length){cell(X,y,W,27,'Sin capacitaciones validadas y firmadas en este periodo.',{size:9});y+=27;}
  for(const course of entries){
   const courseLines=textRows(course.name,9,widths[3]-12),codeLines=textRows(course.code,9,widths[2]-12);let cursor=0;
@@ -53,7 +151,7 @@ function appendTrainingPages(doc,font,bold,row,training,{indirect=false,entries=
    if(cursor<courseLines.length){newPage();courseHeader();}
   }while(cursor<courseLines.length);
  }
- if(indirect){
+ {
   // Keep comments, decision and all four signatures together on the same page.
   const labels=['Comentarios de la CMCAP\nComisión Mixta de Capacitación, Adiestramiento y Productividad','Representante CMCAP:','Fecha de revisión:','¿Aplica para renovación de contrato?'],a=W*.32,heights=[Math.max(84,height(labels[0],a,{label:true})),24,24,Math.max(36,height(labels[3],a,{label:true}))],signatureLabels=['Empleado evaluado','Jefe de departamento','Representante CMCAP','Recursos Humanos'],signatureHeights=signatureLabels.map(t=>height(t,a,{label:true,min:28})),block=heights.reduce((n,h)=>n+h,0)+signatureHeights.reduce((n,h)=>n+h,0)+16;
   if(y+16+block>BOTTOM)newPage();y+=16;
@@ -73,28 +171,21 @@ async function prepare(row,employee={},context={},exam=false){
  const E=window.SamaraEvaluations,key=exam?E.examKey(row):E.formatKey(row);if(!key)throw Error('El examen aplica solo a personal directo en renovación y requiere un departamento con examen asignado.');
  if(!exam&&row.kind==='promotion')E.validate(row);
  const training=exam?null:E.periodTraining(row,employee,context);if(training&&!training.valid)throw Error('Captura un periodo a evaluar válido (Desde y Hasta) en Actualizar estado antes de imprimir.');
- const source=await template(key),doc=await PDFLib.PDFDocument.load(Uint8Array.from(atob(source.pdf),c=>c.charCodeAt(0))),font=await doc.embedFont(PDFLib.StandardFonts.Helvetica),bold=await doc.embedFont(PDFLib.StandardFonts.HelveticaBold),values={no:row.no,name:row.employeeName,position:row.position,department:row.department,plant:row.plant,supervisor:row.supervisor||'',hireDate:dateText(row.contractStart||employee.contractStart||employee.hireDate),type:window.SamaraEvaluations.evaluationType(row)||'',due:dateText(row.completedDate||row.scheduledDate),periodStart:dateText(training?.start),periodEnd:dateText(training?.end)};
- const extra=[];
- if(training){
-  values.trainingPeriod=dateText(training.start)+' al '+dateText(training.end);
-  for(let i=0;i<4;i++){
-   const course=training.courses[i],field=source.fields.find(f=>f.key==='trainingCourse'+(i+1));values['trainingDate'+(i+1)]=dateText(course?.date);values['trainingCourse'+(i+1)]=course?.name||'';
-   if(course&&field&&lines(font,textFor(font,course.name),5.5,field.w).length*5.5*1.15>field.h){values['trainingCourse'+(i+1)]=(course.code?course.code+' · ':'')+'Ver detalle en continuación';extra.push({...course,number:i+1});}
-  }
-  training.courses.slice(4).forEach((course,i)=>extra.push({...course,number:i+5}));values.trainingContinuation=extra.length?' · continúa en anexo':'';
- }
- source.fields.forEach(field=>{let target=field;if(row.kind==='promotion'&&key==='review'&&field.key==='position')target={...field,y:173,h:14,size:9};if(row.kind==='promotion'&&key==='review'&&field.key==='department')target={...field,y:220,h:15,size:9};drawField(doc.getPages()[field.page],font,target,values[field.key]);});
+ const source=await template(key),direct=key==='direct';
+ if(direct&&!source.rhfFlow)throw Error('Actualiza DatosImpresionEvaluaciones.html junto con ImpresionEvaluaciones.html y publica una nueva versión.');
+ const doc=await PDFLib.PDFDocument.load(Uint8Array.from(atob(direct?source.rhfFlow:source.pdf),c=>c.charCodeAt(0))),font=await doc.embedFont(PDFLib.StandardFonts.Helvetica),bold=await doc.embedFont(PDFLib.StandardFonts.HelveticaBold),values={no:row.no,name:row.employeeName,position:row.position,department:row.department,plant:row.plant,supervisor:row.supervisor||'',hireDate:dateText(row.contractStart||employee.contractStart||employee.hireDate),type:window.SamaraEvaluations.evaluationType(row)||'',due:dateText(row.completedDate||row.scheduledDate),periodStart:dateText(training?.start),periodEnd:dateText(training?.end)};
+ if(direct)await drawRHF(doc,font,bold,values,training);
+ source.fields.forEach(field=>{if(direct&&field.page!==0)return;let target=field;if(row.kind==='promotion'&&key==='review'&&field.key==='position')target={...field,y:173,h:14,size:9};if(row.kind==='promotion'&&key==='review'&&field.key==='department')target={...field,y:220,h:15,size:9};drawField(doc.getPages()[field.page],font,target,values[field.key]);});
  if(!exam&&row.kind==='promotion'){
   const salary=E.salaryText(row.proposedSalary);
   if(key==='direct'){
    drawField(doc.getPages()[0],font,{x:175,y:198,w:197,h:14,size:8},row.proposedPosition);drawField(doc.getPages()[0],font,{x:466,y:198,w:94,h:14,size:8},row.proposedPositionCode||'');
-   if(salary){const page=doc.getPages()[1];page.drawRectangle({x:494,y:792-164,width:68,height:13,color:PDFLib.rgb(1,1,1)});drawField(page,font,{x:495,y:153,w:65,h:10,size:8},salary);}
+   if(salary){const page=doc.getPages()[1];page.drawRectangle({x:494,y:792-149,width:68,height:13,color:PDFLib.rgb(1,1,1)});drawField(page,font,{x:495,y:137,w:65,h:10,size:8},salary);}
   }else if(key==='review'){
    const page=doc.getPages()[0];drawField(page,font,{x:135,y:189,w:390,h:17,size:8},(window.SamaraEvaluations.movementCode(row)==='leveling'?'Puesto que se conserva: ':'Puesto propuesto: ')+row.proposedPosition);drawField(page,font,{x:135,y:242,w:390,h:11,size:9},'Tipo de evaluación: '+E.evaluationType(row));if(salary)drawField(page,font,{x:135,y:255,w:390,h:11,size:8},'Salario propuesto: '+salary);
   }
  }
- let annexPages=0;if(!exam&&key==='direct'&&extra.length)annexPages=appendTrainingPages(doc,font,bold,row,training,{entries:extra});
- if(!exam&&(key==='mid'||key==='review'))annexPages=appendTrainingPages(doc,font,bold,row,training,{indirect:true});
+ const annexPages=!exam&&(key==='mid'||key==='review')?appendTrainingPages(doc,font,bold,row,training):0;
  doc.setTitle((exam?'Examen':'Evaluación')+' · '+row.no+' · '+row.employeeName);doc.setAuthor('Samara University');const bytes=await doc.save();return {blob:new Blob([bytes],{type:'application/pdf'}),key,pages:doc.getPageCount(),annexPages};
 }
 function clear(){ticket++;wordContext=null;wordBusy=false;const word=dialog?.querySelector('[data-ev-preview-word]');if(word){word.hidden=true;word.disabled=true;word.textContent='Word';}if(frame){frame.remove();frame=null;}rendered=[];dialog?.querySelector('.ev-preview-pages').replaceChildren();if(pdfDocument){pdfDocument.destroy().catch(()=>{});pdfDocument=null;}if(url)URL.revokeObjectURL(url);url='';}

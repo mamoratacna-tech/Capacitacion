@@ -32,8 +32,38 @@ const root=path.join(__dirname,'../SAMARA/ACTUALIZAR');
   const top=indirect.items.at(-1),x=label=>top.find(i=>i.text===label)?.x;assert.equal(x('Nombre:'),x('Planta:'));
   const mid=await prepare({...row,kind:'mid'},context,false,'/tmp/MUESTRA_MITAD_PERIODO_ANEXO.pdf');assert.equal(mid.key,'mid');assert.equal(mid.pages,4);assert.equal(mid.annexPages,1);
   const directRow={...row,classification:'D',position:'OPERADOR DE PRODUCCIÓN III'};
-  const direct=await prepare(directRow,context,false,'/tmp/MUESTRA_RHF0005_PERIODO.pdf');assert.equal(direct.key,'direct');assert.equal(direct.pages,3);assert.equal(direct.annexPages,1);
-  for(const name of names.slice(0,4))assert.ok(direct.text[1].includes(name));for(const name of names.slice(4))assert.ok(!direct.text[1].includes(name)&&direct.text[2].includes(name));assert.match(direct.text[1],/01\/09\/2026 al 15\/11\/2026/);
+  const direct=await prepare(directRow,context,false,'/tmp/MUESTRA_RHF0005_PERIODO.pdf');
+  assert.equal(direct.key,'direct');assert.equal(direct.pages,2);assert.equal(direct.annexPages,0);
+  for(const name of names)assert.ok(direct.text[1].includes(name));
+  assert.match(direct.text[1],/01\/09\/2026 al 15\/11\/2026/);
+  assert.doesNotMatch(direct.text.join(' '),/FUERA ANTES|FUERA DESPUÉS|BORRADOR EXCLUIDO|SIN FIRMA EXCLUIDO|anexo/i);
+  const series=n=>Array.from({length:n},(_,i)=>({...attendance[0],id:'list'+i,cursoCodigo:'C-'+i,cursoNombre:'CURSO '+String(i+1).padStart(3,'0')}));
+  for(const [n,pages] of [[0,2],[1,2],[4,2],[5,2],[10,2],[14,2],[15,3],[36,3],[80,4]]){
+   const records=series(n);
+   if(n===36)records[28].cursoNombre+=' '+('Prevención de riesgos '.repeat(5));
+   const result=await prepare(directRow,{...context,attendance:records},false,'/tmp/MUESTRA_RHF0005_'+n+'.pdf');
+   assert.equal(result.pages,pages);assert.equal(result.annexPages,0);
+   const text=result.text.slice(1).join(' ');
+   assert.doesNotMatch(text,/anexo|ver detalle/i);
+   assert.equal((text.match(/CAPACITACIÓN:/g)||[]).length,Math.max(n,4));
+   assert.equal((text.match(/FECHA:/g)||[]).length,Math.max(n,4));
+   assert.deepEqual(text.match(/CURSO \d{3}/g)||[],records.map(r=>r.cursoNombre.slice(0,9)));
+   assert.equal((text.match(/COMENTARIOS DEL SUPERVISOR/g)||[]).length,1);
+   assert.match(result.text.at(-1),/JEFE DE DEPARTAMENTO/);
+   assert.match(result.text.at(-1),/15\/11\/2026/);
+   if(n===36){
+    assert.match(result.text[1],/CURSO 026/);assert.match(result.text[2],/CURSO 027/);
+    assert.equal((text.match(/Prevención de riesgos/g)||[]).length,5);
+    assert.match(result.text[2],/ANA LÓPEZ MARTÍNEZ/);
+   }
+   result.text.forEach((content,i)=>{
+    assert.ok(content.includes('PAGINA '+(i+1)+'/'+pages));
+    if(i>0)assert.match(content,/01\/09\/2026 al 15\/11\/2026/);
+   });
+   for(const items of result.items.slice(1))for(const item of items)if(item.text.trim()){
+    assert.ok(item.y>24 && item.x>=39 && item.x+item.width<=573,'Fuera de la hoja: '+item.text);
+   }
+  }
   const four={...context,attendance:attendance.slice(0,4)};const annual=await prepare({...row,kind:'annual'},four);assert.equal(annual.key,'review');assert.equal(annual.annexPages,1);assert.match(annual.text.at(-1),/Anual/);assert.equal((await prepare(directRow,four)).pages,2);assert.equal((await prepare(directRow,{...context,attendance:[]})).pages,2);
   for(const position of ['ALMACENISTA I','Almacenista II','Almacenista III']){
    const r={...row,position},result=await prepare(r,four,false,position==='ALMACENISTA I'?'/tmp/MUESTRA_ALMACENISTA_RHF0005.pdf':undefined);assert.equal(result.key,'direct');assert.equal(result.pages,2);assert.equal(result.annexPages,0);assert.doesNotMatch(result.text.join(' '),/ANEXO DE CAPACITACIÓN Y REVISIÓN CMCAP/);assert.equal(r.classification,'I');
@@ -44,12 +74,17 @@ const root=path.join(__dirname,'../SAMARA/ACTUALIZAR');
   assert.ok(stress.annexPages>2);for(let i=0;i<80;i++)assert.ok(combined.includes('CURSO CONTINUIDAD '+String(i).padStart(3,'0')));
   assert.equal((combined.match(/¿Aplica para renovación de contrato\?/g)||[]).length,1);
   for(const items of stress.items.slice(4))for(const item of items)if(item.text.trim()){assert.ok(item.y>=15,'Texto fuera del pie: '+item.text);assert.ok(item.x>=35&&item.x+item.width<=578,'Texto fuera del ancho: '+item.text);}
-  const long=await prepare(directRow,{...context,attendance:[{...attendance[0],cursoNombre:'CAPACITACIÓN EXTENSA '+('Trabajo de calidad y mejora continua '.repeat(20))}]});assert.equal(long.pages,3);assert.match(long.text[1],/Ver detalle en continuación/);assert.match(long.text[2],/CAPACITACIÓN EXTENSA/);
+  const long=await prepare(directRow,{...context,attendance:[{...attendance[0],cursoNombre:'CAPACITACIÓN EXTENSA '+('Trabajo de calidad y mejora continua '.repeat(20))}]});assert.equal(long.pages,2);assert.match(long.text[1],/CAPACITACIÓN EXTENSA/);
+  assert.equal((long.text[1].match(/Trabajo de calidad y mejora continua/g)||[]).length,20);
+  const huge=await prepare(directRow,{...context,attendance:[{...attendance[0],cursoNombre:'Inicio '+('Detalle '.repeat(1500))+'Fin'}]});
+  assert.ok(huge.pages>3);assert.equal(huge.annexPages,0);
+  assert.equal((huge.text.join(' ').match(/Detalle/g)||[]).length,1500);
+  assert.match(huge.text.at(-1),/JEFE DE DEPARTAMENTO/);
   await assert.rejects(()=>prepare({...row,periodStart:'',periodEnd:''}),/periodo a evaluar válido/);
   await assert.rejects(()=>prepare({...row,kind:'annual',periodStart:'2026-11-16',periodEnd:'2026-11-15'}),/periodo a evaluar válido/);
   await assert.rejects(()=>prepare({...row,position:'ALMACENISTA I',department:'SAMARA-MEP'},context,true),/solo a personal directo/);
   const exam=await prepare({...directRow,periodStart:'',periodEnd:'',department:'SAMARA-MEP'},context,true);assert.equal(exam.key,'exam-mep');assert.equal(exam.annexPages,0);
   const before=JSON.stringify(context);await page.evaluate(async({row,employee,context})=>SamaraEvaluationPrint.preview(row,employee,context),{row,employee,context});assert.equal(await page.locator('.ev-preview-paper canvas').count(),5);assert.equal(JSON.stringify(context),before);assert.deepEqual(downloads,[]);assert.deepEqual(errors,[]);
-  console.log('OK: RHF0005 para tres almacenistas sin reclasificar, cuatro cursos y continuidad, filtro por periodo, anexo aprobado para Performance Review/mitad, seis cursos en una hoja, impresión sin descargas, casos vacíos/largos/80 cursos, fechas inválidas y examen solo directo.');
+  console.log('OK: RHF0005 para tres almacenistas sin reclasificar, renglones de capacitación de 0 a 80 cursos sin anexo, filtro por periodo, anexo aprobado para Performance Review/mitad, seis cursos en una hoja, impresión sin descargas, casos vacíos/largos/80 cursos, fechas inválidas y examen solo directo.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
