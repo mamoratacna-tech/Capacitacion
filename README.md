@@ -1,8 +1,16 @@
 # Samara University · Gestión de capacitación con Google Sheets
 
 Aplicación para gestionar cursos, personal, instructores, CMCAP, asistencia y reportes.
-Esta entrega conserva las funciones de los últimos archivos recibidos y restaura
-el módulo integrado de asistencia junto con las mejoras de CMCAP.
+La base de trabajo proviene de los 28 archivos de `Capacitación - Samara.zip`.
+El contenido de cada archivo se conserva tal como se recibió.
+
+- [Código de la aplicación](SAMARA/ACTUALIZAR) · 24 archivos.
+- [Catálogos originales](SAMARA/SOLO_SI_NO_EXISTEN) · datos iniciales y áreas temáticas SIRCE.
+- Herramientas del editor · [Diagnostico.gs](SAMARA/Diagnostico.gs) y [LocalizarError.gs](SAMARA/LocalizarError.gs).
+
+Se usaron los nombres `Acceso.html` para `Acesso.html` y `CatalogoSIRCE.html`
+para `CategoriaSIRCE.html`, tal como los solicitan Code.gs e Index.html.
+Se mantuvo la mayúscula de `Diagnostico.gs` del repositorio.
 
 ## Descargar los archivos
 
@@ -13,7 +21,9 @@ el módulo integrado de asistencia junto con las mejoras de CMCAP.
 También puedes pulsar el botón verde **Code → Download ZIP** para descargar
 el repositorio entero.
 
-Última adecuación: [Nivelación sin cambio de puesto y seguimiento de mitad de periodo](descargas/SAMARA_EVALUACIONES_NIVELACION_NO_ENTREGO.zip).
+## Historial de entregas anteriores
+
+Última adecuación anterior a esta base en GitHub — [Nivelación sin cambio de puesto y seguimiento de mitad de periodo](descargas/SAMARA_EVALUACIONES_NIVELACION_NO_ENTREGO.zip).
 Puesto actual bloqueado en nivelaciones, × roja para eliminar movimientos con
 confirmación y estado «Jefe inmediato no entregó» exclusivo de mitad de periodo,
 sin alertas de vencimiento ni realización ficticia.
@@ -128,9 +138,8 @@ de los archivos con los de **ACTUALIZAR**. Crea los HTML faltantes con su nombre
 sin la extensión `.html`.
 
 Conserva tus **DatosIniciales**, **CatalogoSIRCE**, hojas de Google y propiedades
-**DB_ID**, **SIRCE_ID** y claves existentes. **SOLO_SI_NO_EXISTEN** contiene bases
-vacías para los dos archivos que no se recibieron completos; no sustituye tus
-catálogos reales. El manifiesto de **CONFIGURACION** es una referencia.
+**DB_ID**, **SIRCE_ID** y claves existentes. **SOLO_SI_NO_EXISTEN** contiene copias
+de los dos catálogos recibidos. Úsalas solo si faltan en el proyecto. El manifiesto de **CONFIGURACION** es una referencia.
 
 Después de guardar: **Implementar → Gestionar implementaciones → Editar →
 Nueva versión → Implementar**. Abre de nuevo la aplicación.

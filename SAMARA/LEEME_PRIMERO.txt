@@ -1,3 +1,10 @@
+BASE DE TRABAJO · Capacitación - Samara.zip
+Los 28 archivos se distribuyen entre ACTUALIZAR (24), SOLO_SI_NO_EXISTEN (2)
+y las dos herramientas de diagnóstico de la carpeta SAMARA.
+Los nombres Acceso y CatalogoSIRCE corresponden a Acesso y CategoriaSIRCE
+del ZIP y permiten que Apps Script encuentre las referencias del proyecto.
+
+HISTORIAL DE ENTREGAS ANTERIORES
 ACTUALIZACIÓN MÁS RECIENTE: NIVELACIÓN Y ESTADO JEFE INMEDIATO NO ENTREGÓ.
 Lee EVALUACIONES_NIVELACION_NO_ENTREGO.txt: sustituye tres archivos completos.
 Nivelación conserva el puesto; × para borrar movimientos; estatus exclusivo de mitad.
@@ -80,10 +87,8 @@ Consulta PROGRAMA_MENSUAL.txt para el uso y criterios de conteo.
 2. Sustituye el contenido de cada archivo de ACTUALIZAR por su archivo completo.
    Code.gs y UsuariosServidor.gs son de tipo secuencia de comandos; los .html son HTML.
    Si falta un HTML, créalo con + > HTML y escribe el nombre SIN .html.
-3. CONSERVA tus archivos DatosIniciales y CatalogoSIRCE actuales. No estaban
-   completos entre los adjuntos. La carpeta SOLO_SI_NO_EXISTEN contiene bases
-   vacías de estos dos archivos, únicamente para un proyecto que no los tenga.
-   No son un catálogo SIRCE completo ni contienen tu programa de cursos.
+3. Conserva tus archivos DatosIniciales y CatalogoSIRCE actuales. Si faltan,
+   usa las copias recibidas en la carpeta SOLO_SI_NO_EXISTEN.
 4. CONFIGURACION incluye un manifiesto de referencia. Conserva el actual si
    ya funciona; no cambies ni borres las propiedades DB_ID, SIRCE_ID o claves.
 5. Guarda todos los archivos. Implementar > Gestionar implementaciones >
