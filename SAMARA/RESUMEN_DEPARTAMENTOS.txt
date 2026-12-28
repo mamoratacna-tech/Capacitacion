@@ -1,0 +1,24 @@
+SAMARA · Resumen por departamento
+
+Instalación en el proyecto actual de Google Apps Script
+
+1. Conserva una copia de App.html y Resumen.html antes de sustituirlos.
+2. Abre cada archivo descargado con un editor de texto. Copia todo su
+   contenido en el archivo del mismo nombre en Apps Script y guarda ambos.
+3. En Implementar → Gestionar implementaciones, edita la implementación
+   existente, selecciona Nueva versión y pulsa Implementar.
+4. Recarga la aplicación y entra en Resumen. Selecciona el año del programa
+   y Todos los meses para comprobar los totales anuales.
+
+El panel aparece entre los indicadores y Avance del programa. Agrupa los
+cursos programados por el departamento que se asignó al curso. Reconoce
+abreviaturas anteriores. Cada fila se abre para consultar los cursos.
+El enlace al programa respeta los permisos del usuario.
+
+Cada pendiente representa una persona que aún requiere una capacitación.
+El porcentaje divide las capacitaciones validadas entre las requeridas.
+Un guion indica que no hay población asignada. Con un mes seleccionado
+se muestran los cursos programados ese mes con su avance acumulado al
+corte. El indicador superior de avance sigue mostrando el programa anual.
+
+No hay que modificar hojas, permisos, propiedades ni archivos .gs.

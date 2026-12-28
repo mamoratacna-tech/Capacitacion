@@ -4,6 +4,37 @@
 .dash-main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}.dash-panel{background:#fff;border:1px solid #e0e7ed;border-radius:9px;padding:18px;min-width:0}.dash-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.dash-panel h2{font-size:16px;color:#203a52;margin:0}.dash-panel>p{font-size:10px;color:#8092a2;line-height:1.6;margin:8px 0 14px}.dash-link{border:0;background:transparent;color:#218570;font-family:inherit;font-size:11px;font-weight:600;padding:5px 0;cursor:pointer;text-align:left}.dash-link:disabled{color:#899aa5;cursor:default}.dash-table{width:100%;table-layout:fixed;white-space:normal;border-collapse:collapse;font-size:11px}.dash-table th,.dash-table td{white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid #e8eef2;padding:11px 6px;vertical-align:middle;line-height:1.5}.dash-table th{font-size:9px;letter-spacing:0;background:#f4f7fa;color:#62798d}.dash-table th:first-child{width:42%}.dash-table th:nth-child(2){width:17%}.dash-table th:nth-child(3){width:20%}.dash-table th:last-child{width:21%}.dash-table button{font-family:inherit;font-size:11px;font-weight:600}.dash-table .dash-progress{margin-bottom:4px}.dash-table td:last-child small{font-size:10px;color:#668296}
 .dash-warning{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;margin-top:15px;background:#fff3e6;border:1px solid #f3ddc2;border-radius:6px;color:#975423;font-size:11px;line-height:1.5}.dash-warning small{display:block;font-size:10px}.dash-tasks{display:grid;gap:9px;margin-top:16px}.dash-task{display:flex;align-items:center;gap:12px;padding:11px;border:1px solid #e2e9ef;border-radius:6px;text-align:left;min-width:0;background:white;color:#28455d;cursor:pointer;font-family:inherit}.dash-task:disabled{cursor:default;opacity:.8}.dash-task>span:nth-child(2){min-width:0;flex:1}.dash-task b{display:block;font-size:11px;line-height:1.5}.dash-task small{display:block;color:#7b8ea0;font-size:10px;line-height:1.5;margin-top:3px}.dash-mini-icon{color:#7793a4;display:inline-block;width:22px;height:22px;flex-shrink:0}.dash-task.urgent .dash-mini-icon{color:#d98836}.dash-bottom{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}.dash-bottom .dash-panel-heading{justify-content:flex-start}.dash-summary-row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #edf1f4;padding:11px 0;font-size:11px;color:#4a657c}.dash-summary-row b{color:#27866e}.dash-summary-row .warn{color:#b36d2d}.dash-summary-note{font-size:10px;color:#7c91a1;line-height:1.6;margin:12px 0}.dash-footer{font-size:10px;color:#7d94a4;margin:16px 0;line-height:1.7}.dash-empty{padding:24px 8px;text-align:center;color:#7a92a4;font-size:11px}.dash-task:focus-visible,.dash-link:focus-visible{outline:2px solid #49b897;outline-offset:2px}
 @media(max-width:1250px){.dash-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.dash-main{grid-template-columns:minmax(0,1fr)}.dash-bottom{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:760px){.dash-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-bottom{grid-template-columns:1fr}.dash-panel{padding:14px}#view-dashboard .page-heading{display:flex;flex-wrap:wrap;gap:16px}.dash-filters{width:100%}.dash-stat{padding:14px 10px}.dash-stat-top{gap:8px}.dash-stat b{font-size:24px}.dash-icon{width:29px;height:29px;padding:6px}.dash-table th,.dash-table td{padding:8px 4px;font-size:10px}.dash-table th{font-size:8px}.dash-warning{align-items:flex-start;flex-wrap:wrap}}@media(max-width:390px){.dash-stat-top{align-items:flex-start}.dash-icon{width:22px;height:22px;padding:4px}}
+.dash-dept{margin-bottom:14px;color:#29465e}
+.dash-dept .dash-panel-heading{flex-wrap:wrap}
+.dash-dept>p{color:#576e83;font-size:11px}
+.dept-line{display:grid;grid-template-columns:1.9fr .6fr 1.2fr .8fr 1.25fr;gap:10px;align-items:center;text-align:center;padding:12px 32px 12px 12px;font-size:12px;line-height:1.5;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.dept-line>:first-child{text-align:left}
+.dept-line small{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.dept-head,.dept-total{background:#f1f6fa;font-weight:600;border-radius:6px}
+.dept-head{font-size:11px;color:#506980}
+.dash-dept summary{position:relative;cursor:pointer;list-style:none;border-top:1px solid #e8eef2}
+.dash-dept summary::-webkit-details-marker{display:none}
+.dash-dept summary:after{content:"";position:absolute;right:13px;width:6px;height:6px;border:solid #567085;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.dash-dept details[open] summary:after{transform:rotate(45deg)}
+.dash-dept summary:hover,.dash-dept details[open] summary{background:#eff9f6}
+.dash-dept summary:focus-visible{outline:2px solid #218570;outline-offset:-2px}
+.dept-rate{display:flex;align-items:center;gap:10px;justify-content:center}
+.dept-rate>span:first-child{width:38px;text-align:right}
+.dept-rate .dash-progress{flex:1;height:8px;background:#dfe9ef}
+.dept-rate .dash-progress i{background:#269d81}
+.dept-course{background:#f9fbfd;border-top:1px solid #e8eef2;font-size:11px}
+.dept-course>div{grid-column:span 2;padding-left:14px;color:#597087;font-size:10px}
+.dept-course .dash-link{padding:0 0 3px;color:#19745f;overflow-wrap:anywhere}
+@media(max-width:760px){
+ .dash-dept .dept-head{display:none}
+ .dept-line{grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 6px;font-size:11px;gap:8px}
+ .dept-line>:first-child,.dept-rate{grid-column:1/-1}
+ .dept-line>:first-child{padding-right:20px;font-size:12px}
+ .dept-line small{display:block;position:static;clip-path:none;width:auto;height:auto;font-size:10px;color:#536d83}
+ .dash-dept summary:after{top:17px}
+ .dept-course>div{padding-left:4px}
+ .dept-course>span:nth-child(2){grid-column:span 2}
+}
 </style>
 <script>
 window.SamaraDashboard=(()=>{
@@ -43,6 +74,56 @@ window.SamaraDashboard=(()=>{
  function task(title,description,module,key,options={},urgent=false){return '<button type="button" class="dash-task '+(urgent?'urgent':'')+'"'+action(module,options)+'><span class="dash-mini-icon">'+icon(key)+'</span><span><b>'+esc(title)+'</b><small>'+esc(description)+'</small></span><span aria-hidden="true">›</span></button>';}
  const plural=(count,singular,more)=>count+' '+(count===1?singular:more);
  const period=plan=>plan.months.map(m=>MONTHS[m-1].slice(0,3)).join(', ');
+ // La cobertura ya excluye asistencias duplicadas y posteriores al corte.
+ function summarizeDepartments(rows,catalog=[]){
+  const labels=new Map(),groups=new Map();
+  const key=value=>String(value||'').trim().toUpperCase();
+  for(const item of catalog){
+   const code=key(item.abbreviation);
+   if(!code)continue;
+   const label=item.name&&key(item.name)!==code?code+' · '+item.name:code;
+   for(const alias of [code,...(item.aliases||[])])labels.set(key(alias),label);
+  }
+  const total={required:0,trained:0,count:rows.length};
+  for(const row of rows){
+   const code=key(row.course.department)||key(row.plan.courseCode.split('-')[0]);
+   const label=labels.get(code)||code||'Sin departamento';
+   if(!groups.has(label))groups.set(label,{label,rows:[],required:0,trained:0});
+   const group=groups.get(label);
+   group.rows.push(row);
+   group.required+=row.target.length;
+   group.trained+=row.trained.length;
+   total.required+=row.target.length;
+   total.trained+=row.trained.length;
+  }
+  return {groups:[...groups.values()].sort((a,b)=>a.label.localeCompare(b.label,'es')),total};
+ }
+ function departmentMetrics({trained,required}){
+  const rate=required?100*trained/required:null;
+  const bar=rate===null?'—':'<span>'+Math.round(rate)+'%</span><span class="dash-progress"><i style="width:'+rate+'%"></i></span>';
+  return '<span><small>Validadas</small>'+trained+' de '+required+'</span>'+
+   '<span><small>Pendientes</small>'+(required-trained)+'</span>'+
+   '<span class="dept-rate" aria-label="Avance">'+bar+'</span>';
+ }
+ function departmentPanel(rows,catalog,year,month){
+  const {groups,total}=summarizeDepartments(rows,catalog);
+  const scope=month?'Cursos de '+MONTHS[month-1].toLowerCase()+' de '+year:'Programa anual '+year;
+  let html='<article class="dash-panel dash-dept"><div class="dash-panel-heading"><h2>Resumen por departamento</h2>'+
+   (month?'<button type="button" class="dash-link" id="dash-all-months">Ver todo el año →</button>':'')+'</div>'+
+   '<p>'+scope+' · Avance acumulado al corte por departamento del curso. Cada pendiente corresponde a una persona y un curso.</p>';
+  if(!rows.length)return html+'<div class="dash-empty">No hay cursos programados para este periodo.</div></article>';
+  html+='<div class="dept-line dept-head" aria-hidden="true"><span>Departamento</span><span>Cursos</span><span>Capacitaciones validadas</span><span>Pendientes</span><span>Avance</span></div>';
+  for(const group of groups){
+   html+='<details><summary class="dept-line"><b>'+esc(group.label)+'</b><span><small>Cursos</small>'+group.rows.length+'</span>'+departmentMetrics(group)+'</summary>';
+   for(const row of group.rows){
+    html+='<div class="dept-line dept-course"><div>'+link(row.course.name,'program',{year,courseCode:row.plan.courseCode})+
+     '<div>'+esc(row.plan.courseCode)+' · '+esc(period(row.plan))+(row.target.length?'':' · Revisar población')+'</div></div>'+
+     departmentMetrics({trained:row.trained.length,required:row.target.length})+'</div>';
+   }
+   html+='</details>';
+  }
+  return html+'<div class="dept-line dept-total"><b>Total</b><span><small>Cursos</small>'+total.count+'</span>'+departmentMetrics(total)+'</div></article>';
+ }
  function render(){
   if(!api||!api.can('dashboard')||!$('view-dashboard').classList.contains('active'))return;actions=[];
   const ctx=api.context(),d=compute(ctx,{year:$('dashboard-year').value,month:$('dashboard-month').value},window.SamaraProgram.coverage,api.validateList),pOptions={year:d.year,month:d.month||''},aOptions={start:d.start,end:d.end};
@@ -50,6 +131,7 @@ window.SamaraDashboard=(()=>{
   let html='<div class="dash-stats">'+stat('people',d.workforce.length,'Personal activo','Base actual de SAMARA','people')+stat('progress',d.percent==null?'—':d.percent+'%','Avance total de capacitación','Validadas / requeridas del programa anual','program',{year:d.year})+stat('program',d.plans.length,'Cursos programados','Programación del año seleccionado','program',{year:d.year})+stat('clock',d.pending,'Cursos pendientes',d.inPeriod.length+(d.month?' en periodo · ':' por concluir · ')+d.overdue.length+' vencidos','program',pOptions)+stat('attendance',d.review.length,'Listados por revisar','Borradores y pendientes de validación','attendance',{...aOptions,review:true})+'</div>';
   html+='<p class="dash-explanation">Avance anual del programa: '+d.trained.toLocaleString('es-MX')+' de '+d.required.toLocaleString('es-MX')+' capacitaciones persona–curso validadas. Cada persona cuenta una vez por curso y periodo. Corte: '+d.cutoff.split('-').reverse().join('/')+'. '+(d.unconfigured.length?plural(d.unconfigured.length,'curso sin población confirmada.','cursos sin población confirmada.'):'')+(d.missingCourses? ' '+plural(d.missingCourses,'programación requiere revisar su curso.','programaciones requieren revisar su curso.'):'')+'</p>';
   const rows=d.plans.filter(p=>p.inPeriod).sort((a,b)=>a.due.localeCompare(b.due)||a.plan.courseCode.localeCompare(b.plan.courseCode,'es',{numeric:true}));
+  html+=departmentPanel(rows,ctx.courseDepartments,d.year,d.month);
   html+='<div class="dash-main"><article class="dash-panel"><div class="dash-panel-heading"><h2>Avance del programa</h2>'+link('Ver programa','program',pOptions)+'</div><p>Acumulado de los meses seleccionados para cada curso. '+(d.month?'Vista del mes elegido.':'Vista anual.')+'</p><table class="dash-table"><thead><tr><th>CURSO</th><th>PERIODO</th><th>CAPACITADOS</th><th>AVANCE</th></tr></thead><tbody>'+rows.slice(0,5).map(p=>'<tr><td>'+link(p.course.name,'program',{year:d.year,courseCode:p.plan.courseCode})+'</td><td>'+esc(period(p.plan))+'</td><td>'+p.trained.length+' de '+p.target.length+'</td><td>'+(p.target.length?'<div class="dash-progress"><i style="width:'+(100*p.trained.length/p.target.length)+'%"></i></div><small>'+Math.round(100*p.trained.length/p.target.length)+'%</small>':'<small>Revisar población</small>')+'</td></tr>').join('')+'</tbody></table>'+(rows.length?'':'<div class="dash-empty">No hay cursos programados para este periodo.</div>')+(rows.length>5?'<p class="dash-summary-note">Mostrando 5 de '+rows.length+' cursos del periodo.</p>':'');
   if(d.overdue.length)html+='<div class="dash-warning"><div><b>'+plural(d.overdue.length,'curso programado vencido','cursos programados vencidos')+'</b><small>El periodo terminó y aún tiene personal pendiente.</small></div>'+link('Revisar','program',{year:d.year,courseCode:d.overdue[0].plan.courseCode})+'</div>';
   html+='</article><article class="dash-panel"><h2>Pendientes por atender</h2><div class="dash-tasks">';let tasks=0;
@@ -63,6 +145,11 @@ window.SamaraDashboard=(()=>{
   const summaryRow=(label,value,warn=false)=>'<div class="dash-summary-row"><span>'+label+'</span><b class="'+(warn?'warn':'')+'">'+value+'</b></div>';
   html+='<div class="dash-bottom"><article class="dash-panel"><div class="dash-panel-heading"><span class="dash-mini-icon">'+icon('attendance')+'</span><h2>Listados y SIRCE</h2></div>'+summaryRow('Listas validadas',d.validated.length)+summaryRow('Sin clave SIRCE',d.missingKeys.length,true)+summaryRow('Con datos por completar',d.incomplete.length,true)+link('Ver listados','attendance',aOptions)+'<p class="dash-summary-note">Sin clave y con datos incompletos pueden coincidir. Listas del año y mes elegidos.</p></article><article class="dash-panel"><div class="dash-panel-heading"><span class="dash-mini-icon">'+icon('people')+'</span><h2>Instructores y cursos</h2></div>'+summaryRow('Cursos activos',d.catalog.length)+summaryRow('Instructores certificados',d.certified)+summaryRow('Cursos sin instructor autorizado',d.unassigned.length,true)+link('Ver instructores','instructors')+'</article><article class="dash-panel"><div class="dash-panel-heading"><span class="dash-mini-icon">'+icon('cmcap')+'</span><h2>CMCAP</h2></div>'+summaryRow('Nombramientos vigentes',d.committee.current)+summaryRow('Por vencer en 30 días',d.committee.expiring,true)+summaryRow('Vencidos',d.committee.expired,true)+'<p class="dash-summary-note">Representante legal: <b>'+(d.legalRegistered?'registrado':'por registrar')+'</b>'+(d.committee.review?'<br>'+plural(d.committee.review,'nombramiento por revisar','nombramientos por revisar'):'')+'</p>'+link('Ver CMCAP','cmcap')+'</article></div><p class="dash-footer">El avance requiere asistencia validada y firma. Los cursos vencidos tienen periodo terminado y capacitación pendiente. La población proviene del personal activo actual y su puesto, departamento y clasificación en la matriz.</p>';
   $('dashboard-content').innerHTML=html;
+  $('dash-all-months')?.addEventListener('click',()=>{
+   $('dashboard-month').value='';
+   render();
+   $('dashboard-month').focus({preventScroll:true});
+  });
  }
  function init(options){
   api=options;const date=today(),ctx=api.context(),year=Number(date.slice(0,4)),years=[...new Set([year,...(ctx.plans||[]).map(p=>Number(p.year)),...ctx.attendance.map(l=>Number(String(l.fecha).slice(0,4)))] )].filter(y=>Number.isInteger(y)&&y>=2000&&y<=2100).sort((a,b)=>b-a);
@@ -71,6 +158,6 @@ window.SamaraDashboard=(()=>{
   $('dashboard-content').addEventListener('click',event=>{const b=event.target.closest('[data-dash-action]');if(!b||b.disabled)return;const entry=actions[Number(b.dataset.dashAction)];if(entry&&api.can(entry.module))api.navigate(entry.module,entry.options);});
   document.querySelectorAll('.nav-item[data-view]').forEach(button=>{const span=button.querySelector('.nav-icon');if(span)span.innerHTML=icon(button.dataset.view);});
  }
- return {init,render,compute,icon,today,belongsToSamara,context:()=>api.context(),navigate:(module,options)=>api.navigate(module,options)};
+ return {init,render,compute,summarizeDepartments,icon,today,belongsToSamara,context:()=>api.context(),navigate:(module,options)=>api.navigate(module,options)};
 })();
 </script>

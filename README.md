@@ -12,6 +12,14 @@ Se usaron los nombres `Acceso.html` para `Acesso.html` y `CatalogoSIRCE.html`
 para `CategoriaSIRCE.html`, tal como los solicitan Code.gs e Index.html.
 Se mantuvo la mayúscula de `Diagnostico.gs` del repositorio.
 
+## Resumen por departamento
+
+[Descargar la actualización](descargas/SAMARA_RESUMEN_DEPARTAMENTOS.zip) · [Instalación](SAMARA/RESUMEN_DEPARTAMENTOS.txt)
+
+Sustituye App.html y Resumen.html para consultar el avance por departamento
+del curso. Selecciona **Todos los meses** para ver el total anual o abre un
+departamento para consultar su detalle.
+
 ## Descargar los archivos
 
 1. Abre [SAMARA_ARCHIVOS_COMPLETOS.zip](descargas/SAMARA_ARCHIVOS_COMPLETOS.zip).
