@@ -15,3 +15,10 @@ test('solo Reportes puede leer programa y referencias sin conceder edición ni n
 test('control documental conserva borradores sin asistentes para revisión',()=>{const f=fixture();f.attendance.push({id:'empty',cursoCodigo:'C1',cursoNombre:'CURSO C1',fecha:'2026-10-15',estado:'Borrador',asistentes:[]});const r=build('evidence',{month:10},f);assert.equal(r.rows.length,3);assert.equal(r.summary[1][1],2);});
 
 test('matriz sin programa reconoce capacitación previa y no inventa recertificación anual',()=>{const f=fixture();f.attendance.push({id:'old',cursoCodigo:'C3',cursoNombre:'CURSO C3',fecha:'2025-12-01',estado:'Validada',asistentes:[{numero:'1',estado:'ok',firmo:true}]});const r=build('history',{},f);assert.equal(r.rows.filter(row=>row[6]==='C3'&&row[11]==='Pendiente').length,2);assert.ok(!r.rows.some(row=>row[0]==='1'&&row[6]==='C3'&&row[11]==='Pendiente'));});
+test('el año de ingreso se aplica también a pendientes de matriz sin programar',()=>{
+ const ctx=fixture();
+ ctx.courses[2].frequency='1era vez ingreso';
+ ctx.employees[0].hireDate='2025-01-01';ctx.employees[1].hireDate='2026-01-01';
+ const pending=build('history',{},ctx).rows.filter(r=>r[6]==='C3'&&r[11]==='Pendiente');
+ assert.equal(pending.length,1);assert.equal(pending[0][0],'2');
+});

@@ -12,6 +12,14 @@ Se usaron los nombres `Acceso.html` para `Acesso.html` y `CatalogoSIRCE.html`
 para `CategoriaSIRCE.html`, tal como los solicitan Code.gs e Index.html.
 Se mantuvo la mayúscula de `Diagnostico.gs` del repositorio.
 
+## Frecuencia y participantes del programa
+
+[Descargar Programa y Reportes](descargas/SAMARA_PROGRAMA_FRECUENCIA.zip) · [Instalación y reglas](SAMARA/PROGRAMA_FRECUENCIA.txt)
+
+Los cursos por ingreso consideran las altas del año programado. Los anuales
+incluyen al personal elegible sin importar su año de ingreso. Las brigadas
+y comisiones pueden usar las listas de asistencia o una selección manual.
+
 ## Resumen por departamento
 
 [Descargar la actualización](descargas/SAMARA_RESUMEN_DEPARTAMENTOS.zip) · [Instalación](SAMARA/RESUMEN_DEPARTAMENTOS.txt)

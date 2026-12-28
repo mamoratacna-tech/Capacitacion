@@ -1,0 +1,30 @@
+SAMARA · Frecuencia y participantes del programa de cursos
+
+En tu proyecto actual de Apps Script sustituye el contenido completo de
+Programa.html y Reportes.html. Guarda ambos y publica una nueva versión
+de la implementación existente. Conserva la base, hojas y usuarios.
+
+En Cursos > Editar curso > Datos técnicos revisa el campo Frecuencia.
+Para Primeros Auxilios elige «1 vez anual» y conserva la marca de brigadas.
+El campo Tipo de curso es independiente. Los archivos no cambian el catálogo.
+
+• 1era vez ingreso. Se usa la fecha de ingreso de Personal y el año del
+  programa. Las fechas ausentes o inválidas quedan fuera. La fecha de inicio
+  de contrato no sustituye la fecha de ingreso.
+• 1 vez anual. El año de ingreso no limita la población.
+• Los cursos ordinarios siguen la matriz de puestos, departamento y D/I.
+• CMCAP, Comisión de Seguridad e Higiene y brigadas. Se toma al personal
+  activo de SAMARA identificado por número o CURP con firma en las listas
+  del mismo curso, año y meses elegidos. Si el curso tiene frecuencia por
+  ingreso también se respeta el año de alta.
+• La población automática se recalcula al consultar el programa. Se puede
+  guardar antes de tener listas. Cada persona cuenta una vez. Solo cuenta
+  como capacitada con lista validada, firma y asistente validado. Las firmas
+  en revisión quedan pendientes hasta que se confirmen.
+• Un programa con selección manual previa la conserva. Para cambiarlo a
+  automático, edita el programa, desmarca «Seleccionar integrantes
+  manualmente» y guarda. Puedes volver a seleccionar personas para incluir
+  integrantes que aún no hayan asistido.
+• El porcentaje automático mide la validación de los asistentes registrados.
+  Para medir las ausencias de la brigada completa se necesita la lista de
+  integrantes esperados. El resumen y los reportes respetan su fecha de corte.

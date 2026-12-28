@@ -19,6 +19,11 @@
  .ft012-table tbody tr:last-child td{border-bottom:.4pt solid #9e9e9e!important}.ft012-columns th:first-child{white-space:nowrap;font-size:4pt!important;padding:0!important}
 
 #course-form .course-select-all{display:flex;align-items:center;gap:9px;padding:12px 14px;margin:4px 0 12px;border:1px solid #dce6ed;border-radius:7px;background:#f6faf9;color:#28465b;font-weight:600}#course-form .course-select-all input{width:15px;height:15px;margin:0}#course-form .course-evidence-fields{gap:18px 24px;margin:22px 0 12px;padding:18px 0 6px;border-top:1px solid #e3eaf0}#course-form .course-evidence-fields label{display:grid;gap:9px;margin:0;min-width:0}#course-form .course-evidence-fields select{width:100%;min-width:0;min-height:38px}#course-form .course-evidence-fields+.dialog-actions{margin-top:22px}
+#program-population .program-frequency{font-weight:600;color:#24556a;margin-bottom:10px}
+#program-population .program-members[hidden]{display:none}
+#program-population .program-member input{width:16px;height:16px;flex:none;margin:0}
+#program-auto-members{margin-top:10px}
+#program-auto-members summary{cursor:pointer;color:#187363;font-weight:600;padding-top:6px}
 </style>
 <script>
 window.SamaraCoursePicker=(()=>{
@@ -57,24 +62,47 @@ window.SamaraProgram=(()=>{
  const name=e=>[e.names,e.paternal,e.maternal].filter(Boolean).join(' ')||e.nombre||e.no;
  const special=c=>Boolean(c.cmcapOnly||c.safetyCommissionOnly||c.emergencyBrigadesOnly);
  const direct=value=>{const v=n(value);return ['d','directo'].includes(v)?'D':['i','indirecto'].includes(v)?'I':'';};
- function population(context,course){
+ const onHire=course=>n(course.frequency||course.frecuencia).includes('ingreso');
+ function hireYear(employee){
+  const raw=String(employee.hireDate||employee.fechaIngreso||employee._legacy?.fechaIngreso||'').trim();
+  const local=raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+  const iso=local?local[3]+'-'+local[2].padStart(2,'0')+'-'+local[1].padStart(2,'0'):raw;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(iso))return null;
+  const time=Date.parse(iso+'T00:00:00Z');
+  return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===iso?Number(iso.slice(0,4)):null;
+ }
+ function frequencyLabel(course,year){
+  if(onHire(course))return 'Por ingreso · Solo personal con fecha de ingreso en '+year+'.';
+  return n(course.frequency||course.frecuencia).includes('anual')?'Anual · Aplica sin importar la fecha de ingreso.':'';
+ }
+ const manualMembers=plan=>Array.isArray(plan?.memberKeys)&&plan.memberKeys.length>0;
+ function population(context,course,year){
   const aliases=new Map();(context.departments||[]).forEach(d=>[d.name,...(d.aliases||[])].forEach(a=>aliases.set(n(a),n(d.name))));
+  const restrictYear=year!=null&&onHire(course),group=special(course);
   const dept=value=>aliases.get(n(value))||n(value),seen=new Set(),out=[],pairs=new Map();
   for(const p of context.positions){const pair=n(p.job)+'|'+dept(p.department);if(!pairs.has(pair))pairs.set(pair,[]);pairs.get(pair).push(p);}
   for(const e of context.employees){
-   if(n(e.company||e.empresa||e.entity||'SAMARA')!=='samara'||['inactivo','baja'].includes(n(e.activeStatus||e.status||e._legacy?.estado||'Activo'))||!key(e)||seen.has(key(e)))continue;
+   if(n(e.company||e.empresa||e.entity||'SAMARA')!=='samara'||['inactivo','inactiva','baja','bajas','i','no','0','false'].includes(n(e.activeStatus||e.status||e._legacy?.estado||'Activo'))||!key(e)||seen.has(key(e)))continue;
+   if(restrictYear&&hireYear(e)!==Number(year))continue;
    const rows=(pairs.get(n(e.position)+'|'+dept(e.department))||[]).filter(p=>direct(p.classification)&&(!direct(e.classification)||direct(e.classification)===direct(p.classification)));
-   if(rows.some(p=>special(course)||(course.applicablePositions||[]).includes(p.id))){seen.add(key(e));out.push({...e,classification:direct(e.classification)||direct(rows[0].classification)});}
+   // El listado o la selección manual define el grupo aunque no tenga puestos asignados.
+   if(!group&&!rows.some(p=>(course.applicablePositions||[]).includes(p.id)))continue;
+   seen.add(key(e));
+   out.push({...e,classification:direct(e.classification)||direct(rows[0]?.classification)});
   }
   return out.sort((a,b)=>name(a).localeCompare(name(b),'es'));
  }
  function coverage(context,plan,month,cachedPopulation){
   const course=context.courses.find(c=>n(c.code)===n(plan.courseCode));
   if(!course)return {course:null,target:[],trained:[],review:[],pending:[],lists:[],unconfigured:true};
-  const candidates=cachedPopulation||population(context,course),unconfigured=special(course)&&!Array.isArray(plan.memberKeys);
-  const target=special(course)?candidates.filter(e=>(plan.memberKeys||[]).includes(key(e))):candidates;
-  const confirmed=new Set(),reviewed=new Set(),lists=[],months=new Set(plan.months.filter(value=>!month||value<=month));
-  const byNo=new Map(),byCurp=new Map();target.forEach(e=>{if(e.no)byNo.set(n(e.no),key(e));if(e.curp)byCurp.set(n(e.curp),key(e));});
+  const candidates=cachedPopulation
+   ?(onHire(course)?cachedPopulation.filter(e=>hireYear(e)===Number(plan.year)):cachedPopulation)
+   :population(context,course,plan.year);
+  const automatic=special(course)&&!manualMembers(plan);
+  const members=special(course)&&!automatic?new Set(plan.memberKeys.map(n)):null;
+  const eligible=members?candidates.filter(e=>members.has(key(e))):candidates;
+  const confirmed=new Set(),reviewed=new Set(),lists=[],months=new Set(plan.months.map(Number).filter(value=>!month||value<=month));
+  const byNo=new Map(),byCurp=new Map();eligible.forEach(e=>{if(e.no)byNo.set(n(e.no),key(e));if(e.curp)byCurp.set(n(e.curp),key(e));});
   for(const list of context.attendance){
    const date=String(list.fecha||'');if(n(list.cursoCodigo)!==n(plan.courseCode)||Number(date.slice(0,4))!==Number(plan.year)||!months.has(Number(date.slice(5,7))))continue;
    lists.push(list);
@@ -83,7 +111,10 @@ window.SamaraProgram=(()=>{
     if(n(list.estado)==='validada'&&a.estado==='ok')confirmed.add(person);else reviewed.add(person);
    }
   }
-  return {course,target,trained:target.filter(e=>confirmed.has(key(e))),review:target.filter(e=>!confirmed.has(key(e))&&reviewed.has(key(e))),pending:target.filter(e=>!confirmed.has(key(e))),lists,unconfigured};
+  // El grupo automático se calcula cada vez, sin guardar una copia de las listas.
+  const target=automatic?eligible.filter(e=>confirmed.has(key(e))||reviewed.has(key(e))):eligible;
+  const unconfigured=automatic&&!target.length;
+  return {course,target,automatic,trained:target.filter(e=>confirmed.has(key(e))),review:target.filter(e=>!confirmed.has(key(e))&&reviewed.has(key(e))),pending:target.filter(e=>!confirmed.has(key(e))),lists,unconfigured};
  }
  let api,plans=[],busy=false,years={};
  const period=plan=>plan.months.slice().sort((a,b)=>a-b).map(m=>MONTHS[m-1]).join(', ')+' '+plan.year;
@@ -96,12 +127,42 @@ window.SamaraProgram=(()=>{
   if(!api||!$('view-program').classList.contains('active'))return;
   const rows=selected();$('program-summary').innerHTML='<span><b>'+rows.length+'</b> cursos programados</span><span><b>'+rows.filter(r=>r.target.length&&r.trained.length===r.target.length).length+'</b> con cobertura completa</span>';
   const groups=new Map();rows.forEach(row=>{if(!groups.has(row.plan.year))groups.set(row.plan.year,[]);groups.get(row.plan.year).push(row);});
-  $('program-list').innerHTML=[...groups.entries()].map(([year,items],index)=>'<details class="program-year" data-program-year="'+year+'" '+((years[year]??index===0)?'open':'')+'><summary><b>'+year+'</b><span>'+items.length+' curso'+(items.length===1?'':'s')+'</span><button type="button" class="button outline" data-program-print-year="'+year+'">Imprimir año</button></summary>'+items.map(r=>'<article class="program-card"><header><div><small>'+esc(period(r.plan))+' · '+esc(r.plan.courseCode)+'</small><h3>'+esc(r.course?.name||'Curso no disponible en el glosario')+'</h3></div><div class="program-actions"><button class="button outline" data-program-detail="'+esc(r.plan.id)+'">Ver personas y listas</button><button class="button outline" data-program-edit="'+esc(r.plan.id)+'">Editar</button><button class="button outline" data-program-delete="'+esc(r.plan.id)+'" aria-label="Eliminar programación">×</button></div></header>'+counters(r)+'<div class="program-progress"><span style="width:'+(r.target.length?100*r.trained.length/r.target.length:0)+'%"></span></div><small>'+r.lists.length+' listas del curso durante los meses seleccionados. '+(r.target.length?Math.round(100*r.trained.length/r.target.length)+'% de cobertura acumulada.':'Sin población objetivo activa.')+'</small>'+(special(r.course||{})?'<p class="program-warning">Curso de comisión o brigada: población definida por integrantes seleccionados.</p>':'')+(r.unconfigured?'<p class="program-warning">Revisa la configuración del curso y su población antes de evaluar el avance.</p>':'')+(r.plan.comments?'<p>'+esc(r.plan.comments)+'</p>':'')+'</article>').join('')+'</details>').join('')||'<div class="program-empty">No hay cursos programados con estos filtros. Agrega un curso y selecciona sus meses.</div>';
+  $('program-list').innerHTML=[...groups.entries()].map(([year,items],index)=>'<details class="program-year" data-program-year="'+year+'" '+((years[year]??index===0)?'open':'')+'><summary><b>'+year+'</b><span>'+items.length+' curso'+(items.length===1?'':'s')+'</span><button type="button" class="button outline" data-program-print-year="'+year+'">Imprimir año</button></summary>'+items.map(r=>'<article class="program-card"><header><div><small>'+esc(period(r.plan))+' · '+esc(r.plan.courseCode)+'</small><h3>'+esc(r.course?.name||'Curso no disponible en el glosario')+'</h3></div><div class="program-actions"><button class="button outline" data-program-detail="'+esc(r.plan.id)+'">Ver personas y listas</button><button class="button outline" data-program-edit="'+esc(r.plan.id)+'">Editar</button><button class="button outline" data-program-delete="'+esc(r.plan.id)+'" aria-label="Eliminar programación">×</button></div></header>'+counters(r)+'<div class="program-progress"><span style="width:'+(r.target.length?100*r.trained.length/r.target.length:0)+'%"></span></div><small>'+r.lists.length+' listas del curso durante los meses seleccionados. '+(r.target.length?Math.round(100*r.trained.length/r.target.length)+'% de cobertura acumulada.':'Sin población objetivo activa.')+'</small>'+(r.course?'<p class="program-note">'+esc(frequencyLabel(r.course,r.plan.year))+(special(r.course)?(r.automatic?' Grupo automático según las listas con firma.':' Integrantes seleccionados manualmente.'):'')+'</p>':'')+(r.automatic&&!r.target.length?'<p class="program-note">En espera de asistentes elegibles en las listas del periodo.</p>':r.unconfigured?'<p class="program-warning">Revisa la configuración del curso y su población antes de evaluar el avance.</p>':'')+(r.plan.comments?'<p>'+esc(r.plan.comments)+'</p>':'')+'</article>').join('')+'</details>').join('')||'<div class="program-empty">No hay cursos programados con estos filtros. Agrega un curso y selecciona sus meses.</div>';
   window.SamaraAccess?.apply($('view-program'));
  }
  function populationPreview(saved){
-  const course=api.context().courses.find(c=>c.code===$('program-form').elements.courseCode.value),people=course?population(api.context(),course):[];
-  $('program-population').innerHTML=course&&special(course)?'<p>Este curso aplica solo a integrantes de comisión o brigada. Selecciona a los integrantes; no se considera a toda la plantilla.</p><div class="program-members">'+people.map(e=>'<label class="program-member"><input type="checkbox" name="member" value="'+esc(key(e))+'" '+((saved?.memberKeys||[]).includes(key(e))?'checked':'')+'>'+esc(name(e)+' · '+e.position+' · '+e.department)+'</label>').join('')+'</div>':'<p class="program-note">'+people.length+' empleados activos de SAMARA cumplen puesto, departamento y clasificación en la matriz. La población se actualiza con el padrón.</p>';
+  const form=$('program-form'),box=$('program-population'),context=api.context();
+  const course=context.courses.find(c=>c.code===form.elements.courseCode.value);
+  if(!course){box.innerHTML='';return;}
+  const year=Number(form.elements.year.value);
+  if(!Number.isInteger(year)||year<2000||year>2100){box.innerHTML='<p>Escribe un año de 2000 a 2100.</p>';return;}
+  const months=new FormData(form).getAll('month').map(Number);
+  const people=population(context,course,year);
+  const rule=frequencyLabel(course,year);
+  const header=rule?'<p class="program-frequency">'+esc(rule)+'</p>':'';
+  if(!special(course)){
+   box.innerHTML=header+'<p class="program-note">'+people.length+(people.length===1?' empleado activo de SAMARA cumple':' empleados activos de SAMARA cumplen')+' los requisitos del curso y de la matriz.</p>';
+   return;
+  }
+  const plan={year,courseCode:course.code,months};
+  const auto=coverage(context,plan,0,people);
+  const selected=new Set(manualMembers(saved)?saved.memberKeys.map(n):auto.target.map(key));
+  const personLabel=e=>esc([name(e),e.position,e.department].filter(Boolean).join(' · '));
+  box.innerHTML=header+'<label class="program-member"><input type="checkbox" name="manualMembers" '+(manualMembers(saved)?'checked':'')+'>Seleccionar integrantes manualmente</label>'+
+   '<div id="program-auto-members"><p class="program-note">Brigada o comisión · '+auto.target.length+(auto.target.length===1?' participante':' participantes')+' con firma en las listas del curso. '+(!months.length?'Selecciona los meses. ':auto.target.length?'':'Puedes guardar antes de capturar las listas. ')+'El grupo se actualiza automáticamente.</p>'+
+   (auto.target.length?'<details><summary>Ver participantes</summary><div class="program-members">'+auto.target.map(e=>'<span>'+personLabel(e)+'</span>').join('')+'</div></details>':'')+'</div>'+
+   '<div id="program-manual-members" class="program-members"></div>';
+  const toggle=form.elements.manualMembers;
+  function showMode(){
+   const manual=$('program-manual-members');
+   $('program-auto-members').hidden=toggle.checked;
+   manual.hidden=!toggle.checked;
+   if(toggle.checked&&!manual.childElementCount){
+    manual.innerHTML=people.map(e=>'<label class="program-member"><input type="checkbox" name="member" value="'+esc(key(e))+'" '+(selected.has(key(e))?'checked':'')+'>'+personLabel(e)+'</label>').join('')||'<p>No hay personal elegible para este año.</p>';
+   }
+  }
+  toggle.addEventListener('change',showMode);
+  showMode();
  }
  function open(id){
   if(busy)return;const saved=plans.find(p=>p.id===id),f=$('program-form');f.reset();$('program-error').textContent='';
@@ -127,18 +188,25 @@ window.SamaraProgram=(()=>{
  function printHtml(rows){
   const context=api.context(),groups=new Map();rows.forEach(r=>{if(!groups.has(r.plan.year))groups.set(r.plan.year,[]);groups.get(r.plan.year).push(r);});
   const widths=[1.2,7.5,...MONTHS.map(()=>25/12),26,7,10,5,5,3.5,9.8];
-  return [...groups.entries()].map(([year,items])=>'<article class="program-print-sheet ft012-sheet"><table class="program-print-table ft012-table"><colgroup>'+widths.map(width=>'<col style="width:'+width+'%">').join('')+'</colgroup><thead><tr><td colspan="21" class="ft012-banner"><span>Samara University</span><h1>PROGRAMA ANUAL DE CAPACITACIÓN</h1><div><span>Formato: FT-RH-012</span><span>Revisión A</span></div></td></tr><tr><td colspan="21" class="ft012-objective"><b>CALENDARIO ANUAL DE CAPACITACIÓN DE ENERO A DICIEMBRE DE '+year+'</b><br>Objetivo: Proporcionar capacitación para el desarrollo continuo de nuestros colaboradores, creando con ello el crecimiento y mejoras en los procesos de producción.</td></tr><tr class="ft012-columns"><th>No</th><th>Código</th>'+MONTHS.map(m=>'<th class="ft012-month"><span>'+m+'</span></th>').join('')+'<th>POBLACIÓN (Puestos / categorías) DIRIGIDO:</th><th>Evidencia asistencia</th><th>Evidencia competencia ((E) Evaluación escrita/virtual, (C) Carta acreditación)</th><th>Fecha de inicio</th><th>Fecha Fin</th><th>SIRCE</th><th>Comentarios</th></tr></thead><tbody>'+items.slice().sort((a,b)=>a.plan.courseCode.localeCompare(b.plan.courseCode,'es',{numeric:true})).map((r,i)=>{const c=r.course||{},dates=periodDates(r.plan);return '<tr><td>'+(i+1)+'</td><td>'+esc(r.plan.courseCode)+'</td>'+MONTHS.map((_,j)=>'<td class="ft012-check">'+(r.plan.months.includes(j+1)?'✓':'')+'</td>').join('')+'<td class="ft012-population">'+esc(printPopulation(context,c))+'</td><td>'+esc(courseEvidence(c).attendance)+'</td><td>'+esc(courseEvidence(c).competence)+'</td><td>'+dates[0]+'</td><td>'+dates[1]+'</td><td>'+esc(typeof c.sirce==='boolean'?(c.sirce?'Sí':'No'):c.sirce||'No')+'</td><td>'+esc(r.plan.comments||c.program?.comments||'')+'</td></tr>';}).join('')+'</tbody></table></article>').join('');
+  return [...groups.entries()].map(([year,items])=>'<article class="program-print-sheet ft012-sheet"><table class="program-print-table ft012-table"><colgroup>'+widths.map(width=>'<col style="width:'+width+'%">').join('')+'</colgroup><thead><tr><td colspan="21" class="ft012-banner"><span>Samara University</span><h1>PROGRAMA ANUAL DE CAPACITACIÓN</h1><div><span>Formato: FT-RH-012</span><span>Revisión A</span></div></td></tr><tr><td colspan="21" class="ft012-objective"><b>CALENDARIO ANUAL DE CAPACITACIÓN DE ENERO A DICIEMBRE DE '+year+'</b><br>Objetivo: Proporcionar capacitación para el desarrollo continuo de nuestros colaboradores, creando con ello el crecimiento y mejoras en los procesos de producción.</td></tr><tr class="ft012-columns"><th>No</th><th>Código</th>'+MONTHS.map(m=>'<th class="ft012-month"><span>'+m+'</span></th>').join('')+'<th>POBLACIÓN (Puestos / categorías) DIRIGIDO:</th><th>Evidencia asistencia</th><th>Evidencia competencia ((E) Evaluación escrita/virtual, (C) Carta acreditación)</th><th>Fecha de inicio</th><th>Fecha Fin</th><th>SIRCE</th><th>Comentarios</th></tr></thead><tbody>'+items.slice().sort((a,b)=>a.plan.courseCode.localeCompare(b.plan.courseCode,'es',{numeric:true})).map((r,i)=>{const c=r.course||{},dates=periodDates(r.plan);return '<tr><td>'+(i+1)+'</td><td>'+esc(r.plan.courseCode)+'</td>'+MONTHS.map((_,j)=>'<td class="ft012-check">'+(r.plan.months.includes(j+1)?'✓':'')+'</td>').join('')+'<td class="ft012-population">'+esc((onHire(c)?'INGRESOS '+year+' · ':'')+printPopulation(context,c))+'</td><td>'+esc(courseEvidence(c).attendance)+'</td><td>'+esc(courseEvidence(c).competence)+'</td><td>'+dates[0]+'</td><td>'+dates[1]+'</td><td>'+esc(typeof c.sirce==='boolean'?(c.sirce?'Sí':'No'):c.sirce||'No')+'</td><td>'+esc(r.plan.comments||c.program?.comments||'')+'</td></tr>';}).join('')+'</tbody></table></article>').join('');
  }
  function init(options){
   api=options;plans=api.load();$('program-month').insertAdjacentHTML('beforeend',MONTHS.map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join(''));
   ['program-month','program-search'].forEach(id=>$(id).addEventListener('input',render));
   $('program-list').addEventListener('toggle',event=>{if(event.target.matches('.program-year'))years[event.target.dataset.programYear]=event.target.open;},true);
-  $('add-program').addEventListener('click',()=>open());$('program-form').elements.courseCode.addEventListener('change',()=>populationPreview());
+  $('add-program').addEventListener('click',()=>open());const form=$('program-form');
+  function refreshPopulation(){
+   const saved=plans.find(p=>p.id===form.elements.id.value&&p.courseCode===form.elements.courseCode.value&&Number(p.year)===Number(form.elements.year.value));
+   populationPreview(saved);
+  }
+  form.elements.courseCode.addEventListener('change',refreshPopulation);
+  form.elements.year.addEventListener('input',refreshPopulation);
+  $('program-months').addEventListener('change',()=>{if(form.elements.manualMembers&&!form.elements.manualMembers.checked)populationPreview();});
   document.querySelectorAll('[data-program-close]').forEach(b=>b.addEventListener('click',()=>{if(!busy)b.closest('dialog').close();}));
   $('program-list').addEventListener('click',async event=>{const b=event.target.closest('button');if(!b||busy)return;if(b.dataset.programPrintYear){event.preventDefault();api.print(printHtml(selected().filter(row=>row.plan.year===Number(b.dataset.programPrintYear))));return;}if(b.dataset.programDetail)detail(b.dataset.programDetail);if(b.dataset.programEdit)open(b.dataset.programEdit);if(b.dataset.programDelete&&await api.confirm('¿Eliminar esta programación y sus meses? Las listas de asistencia y el curso se conservan.')){busy=true;b.disabled=true;try{const next=plans.filter(p=>p.id!==b.dataset.programDelete);await api.save(next);plans=next;render();}catch(e){api.toast('No se guardó: '+e.message);}finally{busy=false;b.disabled=false;}}});
   $('program-form').addEventListener('submit',async event=>{
    event.preventDefault();if(busy)return;const f=event.target,form=new FormData(f),months=form.getAll('month').map(Number),course=api.context().courses.find(c=>c.code===form.get('courseCode')),year=Number(form.get('year')),id=form.get('id')||crypto.randomUUID();
-   try{if(!course||!months.length||!Number.isInteger(year)||year<2000||year>2100)throw Error('Selecciona un curso, año y al menos un mes.');if(plans.some(p=>p.id!==id&&p.year===year&&p.courseCode===course.code))throw Error('Este curso ya está programado en ese año. Edita su programación para agregar o cambiar meses.');const memberKeys=form.getAll('member');if(special(course)&&!memberKeys.length)throw Error('Selecciona los integrantes de la comisión o brigada.');years[year]=true;const record={id,year,courseCode:course.code,months,comments:String(form.get('comments')||'').trim()};if(special(course))record.memberKeys=memberKeys;const next=[...plans.filter(p=>p.id!==id),record];busy=true;f.querySelector('[type=submit]').disabled=true;await api.save(next);plans=next;$('program-dialog').close();render();api.toast('Programa mensual guardado.');}catch(e){$('program-error').textContent='No se guardó: '+e.message;}finally{busy=false;f.querySelector('[type=submit]').disabled=false;}
+   try{if(!course||!months.length||!Number.isInteger(year)||year<2000||year>2100)throw Error('Selecciona un curso, año y al menos un mes.');if(plans.some(p=>p.id!==id&&p.year===year&&p.courseCode===course.code))throw Error('Este curso ya está programado en ese año. Edita su programación para agregar o cambiar meses.');const manual=special(course)&&form.has('manualMembers'),memberKeys=form.getAll('member');if(manual&&!memberKeys.length)throw Error('Selecciona los integrantes de la comisión o brigada.');years[year]=true;const record={id,year,courseCode:course.code,months,comments:String(form.get('comments')||'').trim()};if(manual)record.memberKeys=memberKeys;const next=[...plans.filter(p=>p.id!==id),record];busy=true;f.querySelector('[type=submit]').disabled=true;await api.save(next);plans=next;$('program-dialog').close();render();api.toast('Programa mensual guardado.');}catch(e){$('program-error').textContent='No se guardó: '+e.message;}finally{busy=false;f.querySelector('[type=submit]').disabled=false;}
   });
   $('program-detail-body').addEventListener('click',async event=>{const button=event.target.closest('[data-program-pending]');if(!button)return;const plan=plans.find(p=>p.id===button.dataset.programPending);if(!plan)return;button.disabled=true;try{await window.descargarArchivo(new Blob([csvText(pendingRows(api.context(),plan))],{type:'text/csv;charset=utf-8;'}),'PENDIENTES-'+plan.courseCode+'-'+plan.year+'.csv');}catch(error){api.toast('No se pudo descargar: '+error.message);}finally{button.disabled=false;}});
   $('program-print').addEventListener('click',()=>{const rows=selected();if(!rows.length)return api.toast('No hay cursos programados para imprimir.');api.print(printHtml(rows));});

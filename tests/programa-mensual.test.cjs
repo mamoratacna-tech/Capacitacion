@@ -18,3 +18,39 @@ test('Fechas impresas derivadas de los meses respetan el último día real, incl
 test('CSV de pendientes excluye capacitados y conserva nombre, puesto, departamento y revisión',()=>{const ctx=fixture();ctx.attendance=[list('ok'),list('revisar',{estado:'Por validar',asistentes:[{numero:'2',estado:'wa',firmo:true}]})];const rows=sandbox.window.SamaraProgram.pendingRows(ctx,plan);assert.equal(rows.length,2);assert.equal(rows[1][4],'2');assert.equal(rows[1][7],'PROD');assert.equal(rows[1][9],'Asistencia por revisar');assert.ok(sandbox.window.SamaraProgram.csvText([['=FORMULA','COMILLAS " Y, COMA']]).includes("'=FORMULA"));});
 
 test('Formulario y programa comparten las opciones de evidencia del glosario',()=>{const f=sandbox.window.SamaraProgram.courseEvidence;assert.equal(f({competenceEvidence:'Carta acreditación',program:{competence:'Evaluación escrita'}}).competence,'Carta acreditación');assert.equal(f({competenceEvidence:'No aplica',program:{competence:'Evaluación escrita'}}).competence,'No aplica');assert.equal(f({program:{competence:'Evaluación escrita'}}).competence,'Evaluación escrita / virtual');assert.equal(f({}).competence,'No aplica');assert.equal(f({attendanceEvidence:'Documento antiguo'}).attendance,'Listado de asistencia');});
+
+test('Frecuencia por ingreso usa la fecha de ingreso del año del programa, sin sustituirla por el contrato ni por el tipo de curso',()=>{
+ const ctx=fixture(),c=ctx.courses[0];
+ c.category='Anual'; c.frequency='1era vez ingreso';
+ ctx.employees[0].hireDate='01/05/2025';
+ ctx.employees[1].hireDate='2026-01-01';
+ ctx.employees.push(employee('8',{contractStart:'2026-02-01'}),employee('9',{hireDate:'31/02/2026'}),employee('10',{hireDate:'31/12/2026'}));
+ ctx.attendance=[list('anterior')];
+ const result=coverage(ctx,plan);
+ assert.equal(result.target.map(e=>e.no).sort().join(','),'10,2');
+ assert.equal(result.trained.length,0);
+ assert.equal(coverage(ctx,{...plan,year:2025}).target[0].no,'1');
+ c.frequency='1 vez anual';
+ assert.equal(coverage(ctx,plan).target.length,5);
+ assert.equal(coverage(ctx,plan).trained.length,1);
+});
+test('Integrantes automáticos por curso, año, meses y firma con selección manual opcional',()=>{
+ for(const flag of ['cmcapOnly','safetyCommissionOnly','emergencyBrigadesOnly']){
+  const ctx=fixture(),c=ctx.courses[0];
+  c[flag]=true;c.applicablePositions=[];c.frequency='1 vez anual';ctx.positions=[];
+  ctx.employees[1].curp='EJEMPLO';
+  ctx.attendance=[list('a'),list('b'),list('rev',{estado:'Por validar',asistentes:[{curp:'ejemplo',firmo:true}]}),
+   ...[{fecha:'2025-10-12'},{fecha:'2026-09-01'},{cursoCodigo:'XX'}].map(change=>list('excluida',{...change,asistentes:[{numero:'5',firmo:true,estado:'ok'}]})),
+   list('excluidos',{asistentes:[{numero:'3',firmo:true},{numero:'4',firmo:true},{numero:'5',firmo:false}]})];
+  const auto=coverage(ctx,{...plan,memberKeys:[]});
+  assert.equal(auto.target.map(e=>e.no).join(','),'1,2');
+  assert.equal(auto.trained.length,1);assert.equal(auto.review[0].no,'2');
+  assert.equal(auto.pending.length,1);assert.equal(auto.unconfigured,false);
+  ctx.attendance.push(list('nov',{fecha:'2026-11-01',asistentes:[{numero:'2',firmo:true,estado:'ok'},{numero:'5',firmo:true,estado:'ok'}]}));
+  assert.equal(coverage(ctx,plan,10).target.length,2);
+  assert.equal(coverage(ctx,plan).trained.length,3);
+  assert.equal(coverage(ctx,{...plan,memberKeys:['7']}).pending[0].no,'7');
+  ctx.attendance=[];
+  assert.equal(coverage(ctx,plan).target.length,0);
+ }
+});

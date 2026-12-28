@@ -37,7 +37,9 @@ USO
     acceso nuevo automáticamente; RH debe asignarlo.
 
 CÓMO SE CALCULA EL AVANCE
-- Población objetivo: empleados activos actuales de SAMARA cuyo puesto,
+- Cursos por ingreso: solo personal con fecha de ingreso válida del año
+  programado. Los cursos anuales no filtran por fecha de ingreso.
+- Población objetivo de cursos ordinarios: empleados activos actuales de SAMARA cuyo puesto,
   departamento y clasificación D/I corresponden a filas activas de la matriz
   donde aplica el curso. Los alias de departamentos se reconocen. TACNA y
   las bajas quedan fuera. Un puesto vacante no suma personas.
@@ -55,9 +57,8 @@ CÓMO SE CALCULA EL AVANCE
   Si seleccionas meses separados, se cuentan solo esos meses.
 - La población refleja el padrón y matriz actuales, no una foto histórica de
   la plantilla. Actualizar el personal o matriz modifica el avance.
-- En cursos de comisión o brigada se seleccionan integrantes del personal
-  elegible; no se cuenta automáticamente a toda la plantilla. Revisa esta
-  selección cuando cambien los integrantes.
+- Las comisiones y brigadas usan los asistentes con firma por defecto.
+  Se puede mantener una selección manual. Ver PROGRAMA_FRECUENCIA.txt.
 - Eliminar la programación no elimina cursos ni listas de asistencia.
 - Elegir un curso en la captura de asistencia sigue completando sus datos
   predeterminados desde el glosario.
