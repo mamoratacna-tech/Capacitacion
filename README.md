@@ -12,6 +12,14 @@ Se usaron los nombres `Acceso.html` para `Acesso.html` y `CatalogoSIRCE.html`
 para `CategoriaSIRCE.html`, tal como los solicitan Code.gs e Index.html.
 Se mantuvo la mayúscula de `Diagnostico.gs` del repositorio.
 
+## Asistencia para varios cursos
+
+[Descargar App y EstilosListados](descargas/SAMARA_ASISTENCIA_MULTIPLE.zip) · [Instalación y uso](SAMARA/ASISTENCIA_MULTIPLE.txt)
+
+En **Listados de asistencia → Nueva lista → Varios cursos**, captura el grupo
+una sola vez o reutiliza una lista. Ajusta las asistencias por curso y verifica
+las firmas para generar listas independientes con la misma fecha y planta.
+
 ## Frecuencia y participantes del programa
 
 [Descargar Programa y Reportes](descargas/SAMARA_PROGRAMA_FRECUENCIA.zip) · [Instalación y reglas](SAMARA/PROGRAMA_FRECUENCIA.txt)

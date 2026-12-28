@@ -1,0 +1,27 @@
+SAMARA · Captura de asistencia para varios cursos
+
+INSTALACIÓN
+1. En tu proyecto de Apps Script, reemplaza el contenido de App.html y
+   EstilosListados.html por el de los archivos completos de esta entrega.
+   Abre los archivos en un editor de texto. Incluye <script> y </script>
+   en App.html y todas las etiquetas de EstilosListados.html.
+2. Guarda los cambios. En Implementar → Administrar implementaciones,
+   edita la aplicación web, elige Nueva versión y pulsa Implementar.
+3. Vuelve a abrir la aplicación. Se conserva la misma hoja de datos.
+
+USO
+• En Listados de asistencia, abre Nueva lista y elige Varios cursos.
+• Elige la fecha y la planta comunes. Agrega los cursos y verifica el
+  instructor autorizado de cada uno. La duración se toma del catálogo.
+• Agrega asistentes por nombre o número. Reutilizar lista añade personas
+  de una captura anterior que estén en Personal, sin duplicar números.
+  Revisa las personas agregadas, incluidas las que no firmaron antes.
+• Cada persona se marca inicialmente en todos los cursos. Desmarca
+  las excepciones. Cada curso debe conservar al menos un asistente.
+• Verifica las firmas de las personas marcadas en cada curso. La casilla
+  de confirmación las registra como firmadas. No se copian evidencias,
+  firmas previas ni claves SIRCE. Conserva tus listas originales.
+• Pulsa Generar listas. Si ya existen asistentes para la misma fecha y
+  curso, revisa el aviso antes de aceptar. Las listas quedan independientes
+  para editar, revisar o exportar. Para fechas o plantas distintas, usa
+  capturas separadas y reutiliza los asistentes.

@@ -2686,9 +2686,16 @@ function normalizePersonNames(key, value) {
         s: atSim(q, p.nombre) + (a.numero && p.numero.slice(0, 3) === a.numero.slice(0, 3) ? 0.15 : 0)
       })).filter(x => x.s >= 0.5).sort((x, y) => y.s - x.s).slice(0, 3).map(x => x.p);
     }
-    function atEstadoIns() {
-      const e = AT.ed,
-        i = atI(e.enc.instructorId);
+    function atSetInstructor(e,ins) {
+      e.enc.instructorId=ins?.id || '';
+      e.enc.instructor=ins?.nombre || '';
+      if (ins?.tipo) e.enc.clasificacion=ins.tipo;
+      e.enc.rfc=ins?.tipo==='Interno'?'':ins?.rfc||'';
+      e.enc.registro=ins?.registro||'';
+      delete e.encOk.clasificacion;
+    }
+    function atEstadoIns(e=AT.ed) {
+      const i = atI(e.enc.instructorId);
       if (!i) return e.enc.instructor ? {
         t: 'noreg',
         msg: "El instructor “".concat(e.enc.instructor, "” no está registrado en Instructores certificados.")
@@ -2768,22 +2775,20 @@ function normalizePersonNames(key, value) {
       return "<option value=\"\">Sin dato</option>" + [...set].sort((a, b) => k === 'duracion' ? parseFloat(a) - parseFloat(b) : a.localeCompare(b, 'es')).map(o => "<option ".concat(o === v ? 'selected' : '', ">").concat(atE(o), "</option>")).join('');
     }
     const atCatTexto = (k, cv) => k === 'objetivo' ? AT_OBJ[Number(cv)-1] || cv : k === 'duracion' ? cv + ' h' : cv;
-    function atBloqueos() {
-      const e = AT.ed,
-        b = [];
+    function atBloqueos(e=AT.ed) {
+      const b = [];
       if (!e.cursoCodigo) b.push('Elige el curso.');
       if(!Cmcap.valid(e.fecha))b.push('Captura una fecha de ejecución válida.');
       if(!AT_LUG.includes(e.enc.lugar))b.push('Selecciona la planta (Planta 1 o Planta 2).');
-      const s = atEstadoIns();
+      const s = atEstadoIns(e);
       if (s.t !== 'ok') b.push(s.msg);
       const nx = e.asistentes.filter(a => !AT_P[a.numero]).length;
       if (nx) b.push("".concat(nx, " colaborador").concat(nx > 1 ? 'es' : '', " sin registro en Personal: elige al correcto o dalo de alta."));
       if (!e.asistentes.length) b.push('Agrega al menos un asistente.');
       return b;
     }
-    function atAvisos() {
-      const e = AT.ed,
-        c = atC(e.cursoCodigo);
+    function atAvisos(e=AT.ed) {
+      const c = atC(e.cursoCodigo);
       return e.asistentes.filter(a => AT_P[a.numero] && atEst(a)[0] === 'wa').length + AT_H.filter(([k]) => atCoincide(k, e.enc[k], atCatVal(k, c)) === false && !e.encOk[k]).length;
     }
     /* combobox */
@@ -2830,12 +2835,7 @@ function normalizePersonNames(key, value) {
       if (k === 'ins') {
         const ins = atI(v);
         if(!atAutorizado(ins,e.cursoCodigo)){toast('Selecciona un instructor autorizado para este curso.');return;}
-        e.enc.instructorId = v;
-        e.enc.instructor = ins.nombre;
-        if (ins.tipo) e.enc.clasificacion = ins.tipo;
-        e.enc.rfc = ins.tipo==='Interno'?'':ins.rfc||'';
-        e.enc.registro = ins.registro||'';
-        delete e.encOk.clasificacion;
+        atSetInstructor(e,ins);
         atPintar();
         return;
       }
@@ -3015,8 +3015,253 @@ function normalizePersonNames(key, value) {
       d.innerHTML = html;
       if (!d.open) d.showModal();
     }
+    // Captura compartida. Cada curso conserva sus propias excepciones por número de empleado.
+    function atMultiple() {
+      const canEdit = () => !window.SamaraAccess?.can || window.SamaraAccess.can('attendance','edit');
+      if (!canEdit()) return toast('Tu perfil no permite capturar listas.');
+      atRefrescarPadron();
+      $('#att-dialog').close();
+      const rows = [], people = [];
+      const dialog = document.createElement('dialog');
+      dialog.className = 'att-multi';
+      dialog.setAttribute('aria-labelledby','am-title');
+      dialog.innerHTML =
+        '<header><div><div class="eyebrow">Listados de asistencia</div><h2 id="am-title">Nueva lista de asistencia</h2></div>' +
+        '<button class="button outline" data-pick="reuse">Reutilizar lista</button><button class="close-dialog" data-exit aria-label="Cerrar">×</button></header>' +
+        '<div class="am-fields"><div class="am-mode"><button data-exit="single">Un curso</button><button aria-pressed="true">Varios cursos</button></div>' +
+        '<label>Fecha<input id="am-date" type="date" value="'+atHoy()+'"></label>' +
+        '<label>Planta<select id="am-plant"><option value="">Selecciona la planta</option>'+AT_LUG.map(x=>'<option>'+atE(x)+'</option>').join('')+'</select></label></div>' +
+        '<section><header><h3>Cursos impartidos <span id="am-courses"></span></h3><button class="button outline" data-pick="course">+ Agregar curso</button></header>' +
+        '<div id="am-rows"></div></section>' +
+        '<section><header><h3>Asistentes <span id="am-people"></span></h3><button class="button outline" data-pick="person">+ Agregar asistente</button></header>' +
+        '<p>Desmarca los cursos a los que no asistió cada persona.</p><div id="am-grid"></div></section>' +
+        '<label class="am-sign"><input type="checkbox" id="am-signed">Confirmo que verifiqué las firmas de las personas marcadas en cada curso.</label>' +
+        '<footer><div><strong id="am-total"></strong><div role="status" id="am-message"></div></div>' +
+        '<button class="button outline" data-exit>Cancelar</button><button class="button primary" id="am-save"></button></footer>';
+      const find = selector => dialog.querySelector(selector);
+      const date = find('#am-date'), plant = find('#am-plant'), signed = find('#am-signed');
+      const message = find('#am-message'), save = find('#am-save');
+      let busy = false, retryPending = false;
+      const listCount = () => rows.length===1 ? '1 lista' : rows.length+' listas';
+      function changed() {
+        signed.checked = false;
+        message.textContent = '';
+      }
+      function counts() {
+        rows.forEach(({absent},i)=>{
+          find('[data-count="'+i+'"]').textContent = (people.length-absent.size)+' de '+people.length;
+        });
+        find('#am-total').textContent = rows.length===1 ? 'Se creará 1 lista' : 'Se crearán '+rows.length+' listas independientes';
+        save.textContent = 'Generar '+listCount();
+        save.disabled = !rows.length || !people.length;
+      }
+      function draw() {
+        changed();
+        find('#am-courses').textContent = rows.length;
+        find('#am-people').textContent = people.length;
+        find('#am-rows').innerHTML = rows.length ?
+          '<div class="am-line am-labels"><span>Curso</span><span>Instructor</span><span>Duración</span><span>Asistentes</span></div>'+
+          rows.map(({course,authorized,instructor},i)=>
+            '<div class="am-line"><div class="am-course"><b>'+(i+1)+'</b><div>'+atE(course.nombre)+'<small>'+atE(course.codigo)+'</small></div></div>'+
+            '<select data-ins="'+i+'" aria-label="Instructor de '+atE(course.nombre)+'"><option value="">'+(authorized.length?'Elige instructor':'Sin instructor autorizado')+'</option>'+
+            authorized.map(ins=>'<option value="'+atE(ins.id)+'"'+(ins.id===instructor?' selected':'')+'>'+atE(ins.nombre)+'</option>').join('')+'</select>'+
+            '<span>'+(course.duracion?atE(course.duracion)+' h':'Sin duración')+'</span><span data-count="'+i+'"></span>'+
+            '<button data-drop="'+i+'" aria-label="Quitar curso '+atE(course.nombre)+'">×</button></div>').join('') :
+          '<p class="am-empty">Agrega los cursos que compartieron fecha y planta.</p>';
+        find('#am-grid').innerHTML = !people.length ?
+          '<p class="am-empty">Agrega asistentes o reutiliza una lista anterior.</p>' :
+          '<table><thead><tr><th>No.</th><th>Nombre del empleado</th>'+
+          rows.map(({course})=>'<th scope="col">'+atE(course.nombre)+'</th>').join('')+'<th></th></tr></thead><tbody>'+
+          people.map((no,j)=>{
+            const name = atE(AT_P[no].nombre);
+            return '<tr><td>'+atE(no)+'</td><th scope="row">'+name+'</th>'+
+              rows.map(({course,absent},i)=>'<td><input type="checkbox" data-course="'+i+'" data-person="'+j+'" aria-label="'+name+' · '+atE(course.nombre)+'"'+(absent.has(no)?'':' checked')+'></td>').join('')+
+              '<td><button data-remove="'+j+'" aria-label="Quitar a '+name+'">×</button></td></tr>';
+          }).join('')+'</tbody></table>';
+        counts();
+      }
+      function addCourse(course) {
+        const ed = {cursoCodigo:course.codigo,enc:{}};
+        atAplicarPredeterminados(ed);
+        const authorized = atIns().filter(ins=>ins.id && atAutorizado(ins,course.codigo));
+        rows.push({course,authorized,instructor:ed.enc.instructorId,absent:new Set()});
+        if (!plant.value && rows.length===1 && ed.enc.lugar) plant.value=ed.enc.lugar;
+      }
+      // El selector solo copia identificadores del padrón. Nunca hereda firmas ni datos SIRCE.
+      function pick(kind) {
+        const reuse = kind==='reuse', course = kind==='course';
+        const title = reuse?'Reutilizar lista':course?'Agregar curso':'Agregar asistente';
+        const options = reuse ? attendance.filter(x=>x.asistentes?.length).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))) :
+          course ? atCursos() : AT_PL;
+        const labels = options.map(x=>reuse ?
+          [atFmt(x.fecha),x.cursoNombre||x.listaCurso,x.cursoCodigo,x.encabezado?.lugar,x.encabezado?.instructor,x.asistentes.length+' asistentes'].filter(Boolean).join(' · ') :
+          course ? x.codigo+' · '+x.nombre : [x.numero,x.nombre,x.puesto,x.depto].filter(Boolean).join(' · '));
+        const picker = document.createElement('dialog');
+        picker.className='att-multi am-picker';
+        picker.setAttribute('aria-label',title);
+        picker.innerHTML='<header><h3>'+title+'</h3><button class="close-dialog" aria-label="Cerrar">×</button></header>'+
+          (reuse?'<p>Se agregarán las personas registradas en Personal, sin duplicarlas ni copiar firmas.</p>':'')+
+          '<input type="search" aria-label="Buscar" placeholder="'+(reuse?'Buscar por curso, instructor o fecha':course?'Buscar por nombre o código':'Buscar por número, nombre, puesto o departamento')+'">'+
+          '<div class="am-options"></div><footer><strong role="status"></strong><button class="button primary">Listo</button></footer>';
+        const search=picker.querySelector('input'), results=picker.querySelector('.am-options');
+        function filter(){
+          const query=atNorm(search.value);
+          results.innerHTML=options.map((x,i)=>{
+            if (!atNorm(labels[i]).includes(query)) return '';
+            const added=!reuse && (course?rows.some(row=>row.course.codigo===x.codigo):people.includes(x.numero));
+            return '<button data-option="'+i+'"'+(added?' disabled':'')+'>'+(added?'✓ ':'')+atE(labels[i])+'</button>';
+          }).join('') || '<p class="am-empty">Sin resultados.</p>';
+        }
+        search.oninput=filter;
+        picker.onclick=event=>{
+          const button=event.target.closest('button');
+          if (!button) return;
+          if (!button.hasAttribute('data-option')) return picker.close();
+          const x=options[button.dataset.option];
+          if (reuse) {
+            const numbers=new Set(x.asistentes.map(a=>String(a.numero)));
+            const before=people.length;
+            let missing=0;
+            for(const no of numbers){
+              if (!Object.hasOwn(AT_P,no)) missing++;
+              else if (!people.includes(no)) people.push(no);
+            }
+            draw();
+            message.textContent='Personas agregadas: '+(people.length-before)+'.'+(missing?' Sin registro en Personal: '+missing+'.':'');
+            return picker.close();
+          }
+          if (course) addCourse(x);
+          else people.push(x.numero);
+          draw();
+          picker.querySelector('strong').textContent=course?'Cursos seleccionados: '+rows.length:'Asistentes: '+people.length;
+          search.value='';
+          filter();
+          search.focus();
+        };
+        picker.onclose=()=>picker.remove();
+        dialog.append(picker);
+        filter();
+        picker.showModal();
+        search.focus();
+      }
+      function prepare({course,instructor,absent},i) {
+        const ed = {
+          cursoCodigo:course.codigo,fecha:date.value,enc:{},lista:{},
+          asistentes:people.filter(no=>!absent.has(no)).map(numero=>({numero,firmo:true}))
+        };
+        if (!atC(ed.cursoCodigo)) throw Error('El curso '+course.codigo+' ya no está activo.');
+        atAplicarPredeterminados(ed);
+        ed.enc.lugar=plant.value;
+        atSetInstructor(ed,instructor && atI(instructor));
+        const errors=atBloqueos(ed);
+        if (errors.length) throw Error(course.nombre+' · '+errors[0]);
+        ed.sirceInstructorId=instructor;
+        ed.id=batchId+'-'+i;
+        return atDocumento(ed);
+      }
+      const batchId='lst-'+Date.now()+'-'+Math.random().toString(36).slice(2,9);
+      async function generate() {
+        if (busy || save.disabled) return;
+        busy=true;
+        save.disabled=true;
+        message.textContent='';
+        try {
+          if (!canEdit()) throw Error('Tu perfil no permite capturar listas.');
+          atRefrescarPadron();
+          const docs=rows.map(prepare);
+          if (people.some(no=>rows.every(r=>r.absent.has(no)))) throw Error('Hay personas sin cursos marcados. Asigna un curso o quítalas de la lista.');
+          if (!signed.checked) throw Error('Confirma las firmas antes de generar las listas.');
+          const ids=new Set(docs.map(doc=>doc.id));
+          const existing=attendance.filter(x=>!ids.has(x.id));
+          const repeated=docs.filter(doc=>{
+            const numbers=new Set(doc.asistentes.map(a=>a.numero));
+            return existing.some(x=>x.fecha===doc.fecha && x.cursoCodigo===doc.cursoCodigo && x.asistentes?.some(a=>numbers.has(String(a.numero))));
+          });
+          if (repeated.length && !await appConfirm('Ya hay asistentes registrados en la misma fecha para '+repeated.map(x=>x.cursoNombre).join(', ')+'. ¿Deseas generar las listas de todas formas?')) return;
+          const next=[...docs,...existing];
+          dialog.querySelectorAll('button,input,select').forEach(el=>el.disabled=true);
+          save.textContent='Guardando…';
+          // Reintenta el mismo lote si Sheets dejó el guardado pendiente.
+          if (retryPending && !cloud.lastError?.conflict) cloud.blocked=false;
+          await persistCollection('samara.attendance.v1',next);
+          retryPending=false;
+          attendance=next;
+          dialog.close();
+          Object.assign(AT,{q:'',scopeSamara:false,estado:'Todos',sirce:'Todos',desde:'',hasta:''});
+          AT.years[attendanceYear(docs[0])]=true;
+          renderAttendance();
+          const pending=docs.filter(doc=>doc.estado!=='Validada').length;
+          toast('Se '+(docs.length===1?'creó ':'crearon ')+listCount()+'.'+(pending?' Por validar: '+pending+'.':''));
+        } catch(error) {
+          message.textContent=error.message;
+          retryPending=cloud.blocked && cloud.pending['samara.attendance.v1']?.some(x=>x.id===batchId+'-0');
+        } finally {
+          busy=false;
+          dialog.querySelectorAll('button,input,select').forEach(el=>el.disabled=!!retryPending && !el.matches('[data-exit=""],#am-save'));
+          counts();
+          if (retryPending) {
+            save.disabled=!!cloud.lastError?.conflict;
+            save.textContent=save.disabled?'Revisar conflicto':'Reintentar guardado';
+            if (save.disabled) message.textContent+=' Cierra esta ventana para revisar el aviso de conexión.';
+          }
+        }
+      }
+      async function exit(single) {
+        if (retryPending && !busy) {
+          if (await appConfirm('El guardado sigue pendiente. ¿Cerrar y continuar desde el aviso de conexión?')) dialog.close();
+          return;
+        }
+        if (busy || ((rows.length || people.length) && !await appConfirm('¿Descartar la captura de varios cursos?'))) return;
+        dialog.close();
+        if (single) AT_A.manual();
+      }
+      dialog.oncancel=event=>{
+        if (event.target!==dialog) return;
+        event.preventDefault();
+        exit(false);
+      };
+      dialog.onchange=event=>{
+        const el=event.target;
+        if (el.closest('dialog')!==dialog || el.disabled) return;
+        message.textContent='';
+        if (el===signed) return;
+        changed();
+        if (el.hasAttribute('data-ins')) {
+          const row=rows[el.dataset.ins];
+          row.instructor=row.authorized.find(ins=>String(ins.id)===el.value)?.id || '';
+        }
+        if (el.hasAttribute('data-course')) {
+          const absent=rows[el.dataset.course].absent, no=people[el.dataset.person];
+          if (el.checked) absent.delete(no);
+          else absent.add(no);
+          counts();
+        }
+      };
+      dialog.onclick=event=>{
+        const b=event.target.closest('button');
+        if (!b || busy || b.closest('dialog')!==dialog) return;
+        if (b===save) return generate();
+        if (b.dataset.pick) return pick(b.dataset.pick);
+        if (b.hasAttribute('data-exit')) return exit(b.dataset.exit==='single');
+        if (b.hasAttribute('data-drop')) rows.splice(Number(b.dataset.drop),1);
+        else if (b.hasAttribute('data-remove')) {
+          const [no]=people.splice(Number(b.dataset.remove),1);
+          rows.forEach(r=>r.absent.delete(no));
+        } else return;
+        draw();
+      };
+      const dispose=()=>dialog.remove();
+      appListeners.signal.addEventListener('abort',dispose,{once:true});
+      dialog.onclose=()=>{
+        appListeners.signal.removeEventListener('abort',dispose);
+        dispose();
+      };
+      document.body.append(dialog);
+      draw();
+      dialog.showModal();
+    }
     function atNuevaDialog() {
-      atDialog('<div class="att-dlg"><div class="dialog-head"><div><div class="eyebrow">FT-RH-010</div><h2>Nueva lista de asistencia</h2></div><button type="button" class="close-dialog" data-att="cerrar" aria-label="Cerrar">×</button></div><div class="att-capture-choices"><button type="button" class="button primary" data-att="pdf">Cargar PDF</button><button type="button" class="button outline" data-att="manual">Capturar lista manual</button></div><div id="att-pdf-panel" hidden><label>Listados en PDF<input type="file" id="att-pdf" multiple accept="application/pdf,.pdf"></label><p class="att-hint">Solo PDF. Cada página queda como borrador. El texto se extrae en tu equipo; los escaneos usan lectura local. La primera vez puede descargarse la herramienta de lectura. Las firmas se confirman manualmente. No se admiten fotos ni imágenes.</p></div></div>');
+      atDialog('<div class="att-dlg"><div class="dialog-head"><div><div class="eyebrow">FT-RH-010</div><h2>Nueva lista de asistencia</h2></div><button type="button" class="close-dialog" data-att="cerrar" aria-label="Cerrar">×</button></div><div class="att-capture-choices"><button type="button" class="button primary" data-att="pdf">Cargar PDF</button><button type="button" class="button outline" data-att="manual">Capturar lista manual</button><button type="button" class="button outline" data-att="multiple">Varios cursos</button></div><div id="att-pdf-panel" hidden><label>Listados en PDF<input type="file" id="att-pdf" multiple accept="application/pdf,.pdf"></label><p class="att-hint">Solo PDF. Cada página queda como borrador. El texto se extrae en tu equipo; los escaneos usan lectura local. La primera vez puede descargarse la herramienta de lectura. Las firmas se confirman manualmente. No se admiten fotos ni imágenes.</p></div></div>');
     }
     /* alta en Personal con el formulario del módulo Personal */
     function atPartirNombre(t) {
@@ -3355,19 +3600,14 @@ function normalizePersonNames(key, value) {
         $('#sirce-result').textContent=note;
       }catch(error){const target=$('#sirce-result')||$('#sirce-bulk-preview');if(target)target.textContent='No se completó: '+error.message;else toast(error.message);}finally{button.disabled=false;}
     });
-    async function atGuardar() {
-      const e = AT.ed;
-      if (atBloqueos().length) {
-        atPintar();
-        return;
-      }
+    function atDocumento(e) {
       const c = atC(e.cursoCodigo),
-        w = atAvisos();
-      const doc = {
+        w = atAvisos(e);
+      return {
         ...(attendance.find(list=>list.id===e.id)||{}),
         objectiveCatalogVersion:'sirce-v1',objectiveNeedsReview:!!e.objectiveNeedsReview,
         sirceDatos: e.sirceDatos || ssDefaults(e),
-        sirceInstructorId: atEstadoIns().i?.id || e.sirceInstructorId || '',
+        sirceInstructorId: atEstadoIns(e).i?.id || e.sirceInstructorId || '',
         id: e.id || "lst-".concat(Date.now()),
         origen: e.origen || '',
         cursoCodigo: e.cursoCodigo,
@@ -3400,6 +3640,14 @@ function normalizePersonNames(key, value) {
         estado: w ? 'Por validar' : 'Validada',
         actualizado: new Date().toISOString()
       };
+    }
+    async function atGuardar() {
+      const e = AT.ed;
+      if (atBloqueos().length) {
+        atPintar();
+        return;
+      }
+      const doc=atDocumento(e), w=doc.estado==='Por validar';
       try{ssKeyAvailable(doc.id,doc.sirceDatos.claveCurso);}catch(error){$('#att-msg').textContent=error.message;return;}
       const button = $('#att-save');
       if (button.disabled) return;
@@ -3739,6 +3987,7 @@ function normalizePersonNames(key, value) {
     /* eventos */
     const AT_A = {
       nueva: () => atNuevaDialog(),
+      multiple: atMultiple,
       pdf: () => {$('#att-pdf-panel').hidden=false;$('#att-pdf').focus();},
       cerrar: () => $('#att-dialog').close(),
       manual: () => {
