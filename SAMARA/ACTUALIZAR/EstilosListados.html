@@ -164,3 +164,71 @@ dialog.am-picker{width:min(620px,calc(100vw - 32px))}
  .att-multi footer>:first-child{width:100%}
 }
 </style>
+
+<style>
+/* Revisión de exportaciones SIRCE */
+dialog.ssr-dialog{width:95vw;max-width:95vw;height:95dvh;max-height:95dvh;padding:0;border:0;border-radius:16px;background:#fff;color:#17314c;overflow:hidden;font-family:"DM Sans",Arial,sans-serif}
+dialog.ssr-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.ssr-dialog::backdrop{background:rgba(16,36,58,.5)}
+.ssr-dialog header,.ssr-dialog footer,.ssr-person,.ssr-individual,.ssr-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ssr-dialog header,.ssr-dialog footer{padding:17px 26px;justify-content:space-between}
+.ssr-dialog header{border-bottom:1px solid #dbe5ee}
+.ssr-dialog h2{font:700 clamp(21px,2.1vw,30px) "DM Sans",Arial,sans-serif;margin:4px 0 0}
+.ssr-dialog h3{font:700 20px "DM Sans",Arial,sans-serif;margin:0}
+.ssr-layout{display:grid;grid-template-columns:clamp(190px,19vw,260px) minmax(0,1fr);min-height:0}
+.ssr-tabs{background:#f5f8fc;border-right:1px solid #dbe5ee;display:flex;flex-direction:column;gap:6px;padding:17px 12px;overflow:auto}
+.ssr-tabs button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:4px;border-radius:9px;background:transparent;border:1px solid transparent;font:600 14px "DM Sans",Arial,sans-serif;min-height:46px;padding:10px 12px;color:#23415e}
+.ssr-tabs button:hover{background:white}
+.ssr-tabs button[aria-selected=true]{background:#e1f6ed;border-color:#18826b;color:#086953}
+.ssr-tabs button span{background:white;padding:3px 7px;border-radius:6px;font-size:12px}
+.ssr-tabs small{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#526c84;margin:12px 10px 3px}
+#ssr-panel{overflow:auto;min-width:0;padding:22px 26px;overscroll-behavior:contain;overflow-wrap:anywhere;font-size:14px}
+.ssr-hint,.ssr-excluded{border-radius:8px;padding:12px 15px;margin:12px 0 16px;font-size:14px}
+.ssr-hint,.ssr-badge.ready{color:#235d99;background:#edf5ff}
+.ssr-excluded,.ssr-badge.missing,#ssr-tab-1 span{color:#924b0b;background:#fff3dc}
+.ssr-badge.error,#ssr-tab-2 span{color:#a32f40;background:#ffedf0}
+.ssr-list{border:1px solid #dbe5ee;border-radius:11px;overflow:hidden}
+.ssr-row{display:grid;grid-template-columns:minmax(0,1fr) 155px;align-items:center;gap:16px;padding:12px 16px}
+.ssr-row+.ssr-row{border-top:1px solid #dbe5ee}
+.ssr-row.ssr-uploaded,#view-attendance .ssr-uploaded td{background:#f0fbf6}
+.ssr-row.ssr-uploaded,#view-attendance .ssr-uploaded td:first-child{box-shadow:inset 3px 0 #0b906d}
+.ssr-dialog .ssr-row label{display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin:0;font:600 13px/1.4 "DM Sans",Arial,sans-serif;color:#17314c}
+.ssr-dialog .ssr-row input[type=checkbox]{accent-color:#087460;width:16px;height:16px;flex:none;margin:1px 0 0;cursor:pointer}
+.ssr-dialog .ssr-row input:disabled{cursor:not-allowed}
+.ssr-row small,.ssr-dialog footer small,.ssr-muted{font:400 12px/1.4 "DM Sans",Arial,sans-serif;color:#526c84;display:block;margin-top:3px}
+.ssr-tags{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 0 26px}
+.ssr-sent,.ssr-badge{display:inline-block;padding:3px 8px;font:600 12px/1.4 "DM Sans",Arial,sans-serif;border-radius:6px}
+.ssr-sent,#ssr-tab-4 span{color:#096e57;background:#e1f6ed}
+#view-attendance .ssr-sent{font-size:10px;margin-top:4px;white-space:normal}
+.ssr-buttons{display:grid;gap:2px}
+.ssr-dialog .ssr-row .button,.ssr-person .button,.ssr-individual .button{font:600 12px "DM Sans",Arial,sans-serif;height:auto;margin:0;padding:8px 11px;min-height:35px}
+.ssr-dialog .button.ssr-link{display:inline-flex;align-items:center;justify-content:center;background:none;color:#087460;border:0;box-shadow:none;font-size:12px;padding:4px;min-height:26px;height:auto}
+.ssr-dialog .button.ssr-link:hover{text-decoration:underline}
+.ssr-buttons .button.ssr-link{color:#526c84}
+.ssr-problem{color:#a32f40;font-size:12px;margin:6px 0 0 26px}
+.ssr-individual,.ssr-person{font-size:12px;justify-content:space-between;margin:9px 0}
+.ssr-row .ssr-person{margin:5px 0 0 26px;justify-content:flex-start}
+.ssr-person .button{color:#a32f40;border-color:#f1b6c2}
+.ssr-dialog footer{border-top:1px solid #dbe5ee;font-size:15px;color:#183751;text-align:left}
+.ssr-dialog footer .button{height:auto;min-height:42px;font:600 15px "DM Sans",Arial,sans-serif;padding:11px 18px}
+.ssr-dialog footer .button:disabled{opacity:.55;cursor:default}
+@media(max-width:720px){
+ .ssr-dialog header,.ssr-dialog footer,#ssr-panel{padding:11px 13px}
+ .ssr-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .ssr-tabs{display:flex;flex-direction:row;gap:5px;padding:6px 8px;border:0;border-bottom:1px solid #dbe5ee;overflow-x:auto}
+ .ssr-tabs small{display:none}
+ .ssr-tabs button{flex:none;min-height:39px;font-size:12px;padding:6px}
+ .ssr-tabs button span{padding:2px 4px}
+ .ssr-dialog h3{font-size:17px}
+ .ssr-dialog header>div{max-width:calc(100% - 48px)}
+ .ssr-hint,.ssr-excluded{font-size:12px;margin:9px 0;padding:9px}
+ .ssr-row{padding:10px;gap:7px;grid-template-columns:minmax(0,1fr) 125px}
+ .ssr-dialog footer .button{padding:9px 12px;font-size:13px}
+ .ssr-actions{margin-left:auto}
+}
+@media(max-width:510px){
+ .ssr-row{grid-template-columns:minmax(0,1fr)}
+ .ssr-buttons:not(:empty){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-left:26px}
+ .ssr-dialog h2{font-size:18px}
+}
+</style>

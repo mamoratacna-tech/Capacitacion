@@ -12,6 +12,15 @@ Se usaron los nombres `Acceso.html` para `Acesso.html` y `CatalogoSIRCE.html`
 para `CategoriaSIRCE.html`, tal como los solicitan Code.gs e Index.html.
 Se mantuvo la mayúscula de `Diagnostico.gs` del repositorio.
 
+## Revisión y descarga SIRCE
+
+[Descargar los tres archivos](descargas/SAMARA_REVISION_SIRCE.zip) · [Instalación y uso](SAMARA/REVISION_SIRCE.txt)
+
+En **Listados de asistencia → Exportar listados de cursos para SIRCE**,
+revisa la selección, corrige expedientes y descarga Excel o ZIP incluso
+si hay claves pendientes. Marca las listas en verde después de subirlas
+al portal de SIRCE.
+
 ## Revisión de empleados activos
 
 [Descargar App y Estilos](descargas/SAMARA_REVISION_ACTIVOS.zip) · [Instalación y uso](SAMARA/REVISION_ACTIVOS.txt)

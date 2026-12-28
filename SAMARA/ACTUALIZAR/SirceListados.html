@@ -18,7 +18,8 @@ function employeePlant(employee){const raw=employee?.plant||employee?.planta||em
 function establishment(employee){return {'Planta 1':'862341','Planta 2':'873691'}[employeePlant(employee)]||'';}
 function rows(list,people,positions,course,instructor){
  const m=list.sirceDatos||{},issues=[],personIssues=[],output=[],key=String(m.claveCurso||'').trim();
- if(!key)issues.push('Falta la CLAVE CURSO asignada por SIRCE a este listado.');
+ // La clave puede quedar pendiente. La columna K se conserva en la plantilla.
+ const corrections=[];
  if(!date(m.inicio)||!date(m.fin)||m.fin<m.inicio)issues.push('Revisa las fechas de inicio y término.');
  for(const [field,kind,label] of [['estado','states','estado'],['area','areas','área temática'],['modalidad','modalities','modalidad'],['objetivo','objectives','objetivo']])if(!code(kind,m[field]))issues.push('Selecciona '+label+' del catálogo adjunto.');
  const state=C.states.find(row=>row.code===m.estado);if(!C.municipalities.some(row=>row.code===m.municipio&&norm(row.entity)===norm(state?.name)))issues.push('El municipio debe corresponder al estado elegido.');
@@ -32,6 +33,7 @@ function rows(list,people,positions,course,instructor){
   const tag='Asistente '+(index+1)+' ('+(a.numero||a.nombre||'sin identificar')+'): ';
   if(a.estado!=='ok'){issues.push(tag+'debe estar validado.');return;}
   const matches=people.filter(e=>String(e.no)===String(a.numero));if(matches.length!==1){issues.push(tag+'no se identifica de forma única en Personal.');return;}
+  const issueStart=issues.length;
   const e=matches[0],employeeEstablishment=establishment(e),curp=String(e.curp||'').trim().toUpperCase();if(curp.length!==18)issues.push(tag+'revisa la CURP.');if(seen.has(curp))issues.push(tag+'CURP duplicada en el listado.');seen.add(curp);
   if(!employeeEstablishment){issues.push(tag+'selecciona la planta del empleado en Personal.');personIssues.push({no:String(e.no),name:[e.names,e.paternal,e.maternal].filter(Boolean).join(' '),fields:['plant']});}
   if(!e.names||!e.paternal)issues.push(tag+'faltan nombre o primer apellido.');
@@ -40,9 +42,21 @@ function rows(list,people,positions,course,instructor){
   const studies=code('studies',e.studies),document=code('documents',e.proofDocType||e.docProbatorio||e._legacy?.docProbatorio),institution=code('institutions',e.institutionType||e.tipoInstitucion||e._legacy?.tipoInstitucion);
    if(!document||!institution)personIssues.push({no:String(e.no),name:[e.names,e.paternal,e.maternal].filter(Boolean).join(' '),fields:[...(!document?['proofDocType']:[]),...(!institution?['institutionType']:[])]});
   for(const [label,value] of [['ocupación SIRCE',occupation],['escolaridad',studies],['documento probatorio',document],['institución',institution]])if(!value)issues.push(tag+'revisa '+label+' en Personal/Puestos SIRCE.');
+  if(issues.length>issueStart){
+   const fields=[];
+   if(curp.length!==18)fields.push('curp');
+   if(!employeeEstablishment)fields.push('plant');
+   if(!e.names)fields.push('names');
+   if(!e.paternal)fields.push('paternal');
+   if(!studies)fields.push('studies');
+   if(!document)fields.push('proofDocType');
+   if(!institution)fields.push('institutionType');
+   if(!e.position)fields.push('position');
+   corrections.push({no:String(e.no),name:[e.names,e.paternal,e.maternal].filter(Boolean).join(' '),fields,job:!occupation?e.position||'':''});
+  }
   output.push([curp,String(e.names||'').toUpperCase(),String(e.paternal||'').toUpperCase(),String(e.maternal||'').toUpperCase(),m.estado,m.municipio,occupation,studies,document,institution,key,list.cursoNombre||course?.name||'',m.area,duration,date(m.inicio)?dmy(m.inicio):'',date(m.fin)?dmy(m.fin):'',agent,rfc,m.modalidad,m.objetivo,employeeEstablishment]);
  });
- return {headers:D.headers,rows:output,issues:[...new Set(issues)],personIssues,excluded:(list.asistentes||[]).length-signed.length};
+ return {headers:D.headers,rows:output,issues:[...new Set(issues)],personIssues,corrections,excluded:(list.asistentes||[]).length-signed.length};
 }
 const courseHeaders=['Nombre del curso','Duración (hrs)','Area tematica del curso','Tipo de agente Capacitador','Objetivo de la capacitación','Modalidad de la capacitación','Fecha de inicio(DD-MM-AA)','Fecha de termino(DD-MM-AA)','Nombre del instructor / RFC','Clave del curso'];
 function importDate(value){

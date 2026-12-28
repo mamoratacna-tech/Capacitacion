@@ -442,7 +442,7 @@ function normalizePersonNames(key, value) {
     let courseDepartments = loadStore('samara.courseDepartments.v1',[...defaultCourseDepartments].map(([abbreviation,name])=>({id:abbreviation,abbreviation,name,aliases:[]})));
     let editingDepartmentId = null;
     let editingCourseCode = null,
-      editingEmployeeCurp = null,
+      editingEmployeeRecord = null,
       editingPositionJob = null,
       editingMatrixId = null,
       activeReport = '';
@@ -1727,9 +1727,10 @@ function normalizePersonNames(key, value) {
       employeeForm.elements.department.value=names.find(name=>norm(name)===norm(selected))||(names.length===1?names[0]:'');
     }
     $('#employee-position').addEventListener('change',()=>fillEmployeeDepartmentOptions());
-    function openEmployeeEditor(curp = '') {
-      editingEmployeeCurp = curp;
-      const employee = employees.find(item => norm(item.curp) === norm(curp));
+    function openEmployeeEditor(curp = '',record=null) {
+      // Un expediente con CURP incompleta también debe poder corregirse sin crear otro.
+      const employee = record || (curp ? employees.find(item => norm(item.curp) === norm(curp)) : null);
+      editingEmployeeRecord=employee;
       employeeForm.reset();
       $('#employee-form-title').textContent = employee ? 'Editar empleado' : 'Agregar empleado';
       for (const key of ['no', 'curp', 'names', 'paternal', 'maternal']) employeeForm.elements[key].value = employee?.[key] || '';
@@ -1754,7 +1755,7 @@ function normalizePersonNames(key, value) {
       event.preventDefault();
       const form = new FormData(employeeForm),
         item = {
-          ...(employees.find(employee=>norm(employee.curp)===norm(editingEmployeeCurp))||{}),
+          ...(editingEmployeeRecord||{}),
           company: String(form.get('company')||'SAMARA'),
           plant: employeePlant({plant:form.get('plant')}),
           department: String(form.get('department')||'').trim().toUpperCase(),
@@ -1776,12 +1777,13 @@ function normalizePersonNames(key, value) {
         toast('La CURP debe tener 18 caracteres.');
         return;
       }
-      if (employees.some(old => norm(old.curp) === norm(item.curp) && norm(old.curp) !== norm(editingEmployeeCurp))) {
+      if (employees.some(old => norm(old.curp) === norm(item.curp) && old !== editingEmployeeRecord)) {
         toast('Ya existe un registro con esa CURP.');
         return;
       }
       const button=employeeForm.querySelector('[type="submit"]');if(button.disabled)return;button.disabled=true;
-      const next=editingEmployeeCurp?employees.map(old=>norm(old.curp)===norm(editingEmployeeCurp)?item:old):[...employees,item];
+      if(editingEmployeeRecord&&!employees.includes(editingEmployeeRecord)){button.disabled=false;toast('El padrón cambió. Vuelve a abrir el expediente.');return;}
+      const next=editingEmployeeRecord?employees.map(old=>old===editingEmployeeRecord?item:old):[...employees,item];
       next.sort((a,b)=>String(a.no).localeCompare(String(b.no),'es',{numeric:true}));
       try{
         await persistCollection('samara.employees.v2',next);employees=next;
@@ -3133,7 +3135,9 @@ function normalizePersonNames(key, value) {
 
     function atAttendanceRow(s){
         const v = (s.asistentes || []).filter(a => a.estado === 'ok').length;
-        return "<tr><td><b>".concat(atE(s.cursoNombre || (s.listaCurso ? '“' + s.listaCurso + '” (sin vincular)' : 'Curso sin vincular')), "</b><br><small class=\"att-sub\">").concat(atE(s.cursoCodigo || ''), "</small><br><small class=\"att-sub\">Clave SIRCE: ").concat(atE(s.sirceDatos?.claveCurso || 'Pendiente'), "</small></td><td>").concat(atFmt(s.fecha), "<br><small class=\"att-sub\">").concat(atE(s.encabezado?.lugar || ''), "</small></td><td>").concat(atE(s.encabezado?.instructor || '—'), "</td><td>").concat((s.asistentes || []).length, "<br><small class=\"att-sub\">").concat(v, " validados</small></td><td>").concat(atPill(atSirce(s) ? 'ok' : 'nt', atSirce(s) ? 'Sí' : 'No'), "</td><td>").concat(s.estado === 'Borrador' ? atPill('wa', '⚠ Borrador · ' + atConteo(s) + ' por revisar') + (s.origen ? "<br><small class=\"att-sub\">".concat(atE(s.origen), "</small>") : '') : atPill(s.estado === 'Validada' ? 'ok' : 'wa', s.estado), "</td><td class=\"att-nowrap\"><button class=\"button outline att-sm\" data-att=\"pdflista\" data-id=\"").concat(s.id, "\">Lista</button> <button class=\"button outline att-sm\" data-att=\"pdfdc3\" data-id=\"").concat(s.id, "\">DC-3</button> <button type=\"button\" class=\"button outline att-sm\" data-att=\"recepcion\" data-id=\"").concat(s.id, "\">Recepción DC-3</button> <button class=\"button outline att-sm\" data-sirce-open=\"").concat(atE(s.id), "\">SIRCE</button></td><td class=\"att-nowrap\"><button class=\"button outline att-sm\" data-att=\"abrir\" data-id=\"").concat(s.id, "\" title=\"Editar\" aria-label=\"Editar\">✎</button> <button class=\"button outline att-sm att-del\" data-att=\"borrar\" data-id=\"").concat(s.id, "\" title=\"Eliminar\" aria-label=\"Eliminar\">🗑</button></td></tr>");
+        const sent=s.sirceSubida;
+        const mark=sent?'<br><span class="ssr-sent">✓ Subida a SIRCE</span>':'';
+        return (sent?'<tr class="ssr-uploaded"><td><b>':'<tr><td><b>').concat(atE(s.cursoNombre || (s.listaCurso ? '“' + s.listaCurso + '” (sin vincular)' : 'Curso sin vincular')), "</b><br><small class=\"att-sub\">").concat(atE(s.cursoCodigo || ''), "</small><br><small class=\"att-sub\">Clave SIRCE: ").concat(atE(s.sirceDatos?.claveCurso || 'Pendiente'), "</small>",mark,"</td><td>").concat(atFmt(s.fecha), "<br><small class=\"att-sub\">").concat(atE(s.encabezado?.lugar || ''), "</small></td><td>").concat(atE(s.encabezado?.instructor || '—'), "</td><td>").concat((s.asistentes || []).length, "<br><small class=\"att-sub\">").concat(v, " validados</small></td><td>").concat(atPill(atSirce(s) ? 'ok' : 'nt', atSirce(s) ? 'Sí' : 'No'), "</td><td>").concat(s.estado === 'Borrador' ? atPill('wa', '⚠ Borrador · ' + atConteo(s) + ' por revisar') + (s.origen ? "<br><small class=\"att-sub\">".concat(atE(s.origen), "</small>") : '') : atPill(s.estado === 'Validada' ? 'ok' : 'wa', s.estado), "</td><td class=\"att-nowrap\"><button class=\"button outline att-sm\" data-att=\"pdflista\" data-id=\"").concat(s.id, "\">Lista</button> <button class=\"button outline att-sm\" data-att=\"pdfdc3\" data-id=\"").concat(s.id, "\">DC-3</button> <button type=\"button\" class=\"button outline att-sm\" data-att=\"recepcion\" data-id=\"").concat(s.id, "\">Recepción DC-3</button> <button class=\"button outline att-sm\" data-sirce-open=\"").concat(atE(s.id), "\">SIRCE</button></td><td class=\"att-nowrap\"><button class=\"button outline att-sm\" data-att=\"abrir\" data-id=\"").concat(s.id, "\" title=\"Editar\" aria-label=\"Editar\">✎</button> <button class=\"button outline att-sm att-del\" data-att=\"borrar\" data-id=\"").concat(s.id, "\" title=\"Eliminar\" aria-label=\"Eliminar\">🗑</button></td></tr>");
 
     }
     function attendanceYear(list){const match=String(list.fecha||'').match(/^(\d{4})-\d{2}-\d{2}$/);return match?match[1]:'Sin fecha';}
@@ -3672,7 +3676,7 @@ function normalizePersonNames(key, value) {
     }
     function ssFields(list){
       const m=ssDefaults(list),internal=(ssInstructor(list)?.type||list.encabezado?.clasificacion||list.enc?.clasificacion)==='Interno'||m.agente==='1',state=SirceListados.catalogs.states.find(row=>row.code===m.estado);
-      return '<div class="sirce-fields"><label>CLAVE CURSO SIRCE · opcional al capturar<input data-sirce-field="claveCurso" value="'+atE(m.claveCurso)+'" placeholder="Completar después del alta en SIRCE" autocomplete="off"></label><label>Establecimiento por empleado<input data-sirce-establishments readonly value="'+atE(ssPlantSummary(list))+'"><small>Se toma de Personal, según la planta de cada asistente.</small></label><label>Fecha de inicio<input type="date" data-sirce-field="inicio" value="'+atE(m.inicio)+'"></label><label>Fecha de término<input type="date" data-sirce-field="fin" value="'+atE(m.fin)+'"></label>'+ssSelect('estado','Estado','states',m.estado)+ssSelect('municipio','Municipio','municipalities',m.municipio,SirceListados.catalogs.municipalities.filter(row=>norm(row.entity)===norm(state?.name)))+ssSelect('area','Área temática','areas',m.area)+ssSelect('modalidad','Modalidad','modalities',m.modalidad)+ssSelect('objetivo','Objetivo de capacitación','objectives',m.objetivo)+ssSelect('agente','Tipo de agente','agents',m.agente).replace('<select ',ssInstructor(list)?'<select disabled ':'<select ')+'<label data-sirce-rfc '+(internal?'hidden':'')+'>RFC AGENTE STPS<input data-sirce-field="rfc" value="'+atE(internal?'':m.rfc)+'"></label></div><p class="form-hint">La clave corresponde a este listado, no al código del curso en el glosario. Interno: RFC AGENTE STPS vacío. Los catálogos son los archivos que proporcionaste.</p>';
+      return '<div class="sirce-fields"><label>CLAVE CURSO SIRCE · opcional para descargar<input data-sirce-field="claveCurso" value="'+atE(m.claveCurso)+'" placeholder="Completar después del alta en SIRCE" autocomplete="off"></label><label>Establecimiento por empleado<input data-sirce-establishments readonly value="'+atE(ssPlantSummary(list))+'"><small>Se toma de Personal, según la planta de cada asistente.</small></label><label>Fecha de inicio<input type="date" data-sirce-field="inicio" value="'+atE(m.inicio)+'"></label><label>Fecha de término<input type="date" data-sirce-field="fin" value="'+atE(m.fin)+'"></label>'+ssSelect('estado','Estado','states',m.estado)+ssSelect('municipio','Municipio','municipalities',m.municipio,SirceListados.catalogs.municipalities.filter(row=>norm(row.entity)===norm(state?.name)))+ssSelect('area','Área temática','areas',m.area)+ssSelect('modalidad','Modalidad','modalities',m.modalidad)+ssSelect('objetivo','Objetivo de capacitación','objectives',m.objetivo)+ssSelect('agente','Tipo de agente','agents',m.agente).replace('<select ',ssInstructor(list)?'<select disabled ':'<select ')+'<label data-sirce-rfc '+(internal?'hidden':'')+'>RFC AGENTE STPS<input data-sirce-field="rfc" value="'+atE(internal?'':m.rfc)+'"></label></div><p class="form-hint">La clave corresponde a este listado, no al código del curso en el glosario. Interno: RFC AGENTE STPS vacío. Los catálogos son los archivos que proporcionaste.</p>';
     }
     function ssRead(root){const data={};root.querySelectorAll('[data-sirce-field]').forEach(input=>data[input.dataset.sirceField]=input.value.trim());if(data.agente==='1')data.rfc='';return data;}
     function ssKeyAvailable(id,key){if(key&&attendance.some(list=>list.id!==id&&String(list.sirceDatos?.claveCurso||'').trim()===key))throw Error('Esta CLAVE CURSO ya está asignada a otro listado.');}
@@ -3683,10 +3687,16 @@ function normalizePersonNames(key, value) {
       }
       if(target.dataset.sirceField==='agente'){const internal=target.value==='1';root.querySelector('[data-sirce-rfc]').hidden=internal;if(internal)root.querySelector('[data-sirce-field="rfc"]').value='';}
     }
-    function ssOpen(id){
+    function ssOpen(id,fromReview=false){
       const list=attendance.find(row=>row.id===id);if(!list)return;
       atDialog('<div class="att-dlg sirce-dialog" data-sirce-list-id="'+atE(id)+'"><div class="dialog-head"><div><div class="eyebrow">SIRCE · LISTADO DE ASISTENCIA</div><h2>'+atE(list.cursoNombre||list.cursoCodigo)+'</h2></div><button type="button" class="close-dialog" data-att="cerrar" aria-label="Cerrar">×</button></div><p>Fecha de ejecución: '+atE(atFmt(list.fecha))+'</p>'+ssFields(list)+'<p id="sirce-result" role="status"></p><div class="dialog-actions"><button class="button outline" data-sirce-action="save">Guardar datos SIRCE</button><button class="button primary" data-sirce-action="xlsx">Descargar Excel SIRCE</button></div></div>');
-      if(window.SamaraAccess?.can&&!window.SamaraAccess.can('attendance','edit')){const root=$('.sirce-dialog');root.querySelectorAll('input,select').forEach(input=>input.disabled=true);}
+      const form=$('.sirce-dialog');
+      if(fromReview)form.dataset.fromReview='true';
+      const state=document.createElement('div');
+      state.className='ssr-individual';
+      state.innerHTML=ssUploadLabel(list)+(ssCanEdit('attendance')?'<button type="button" class="button outline" data-ss-mark>'+ (list.sirceSubida?'Desmarcar':'Marcar subida')+'</button>':'');
+      form.querySelector('.dialog-head').after(state);
+      if(window.SamaraAccess?.can&&!window.SamaraAccess.can('attendance','edit')){const root=$('.sirce-dialog');root.querySelector('[data-sirce-action=save]').hidden=true;root.querySelectorAll('input,select').forEach(input=>input.disabled=true);}
     }
     async function ssSave(list,root){
       if(window.SamaraAccess?.can&&!window.SamaraAccess.can('attendance','edit'))return list;
@@ -3697,7 +3707,10 @@ function normalizePersonNames(key, value) {
     function ssPersonFixes(result){
       const target=$('#sirce-result');if(!target)return;
       $('#sirce-person-fixes')?.remove();
-      const grouped=new Map();for(const issue of result.personIssues||[]){const previous=grouped.get(issue.no);grouped.set(issue.no,{...issue,fields:[...new Set([...(previous?.fields||[]),...issue.fields])]});}const peopleIssues=[...grouped.values()];if(!peopleIssues.length)return;
+      const grouped=new Map();for(const issue of result.personIssues||[]){const previous=grouped.get(issue.no);grouped.set(issue.no,{...issue,fields:[...new Set([...(previous?.fields||[]),...issue.fields])]});}const peopleIssues=[...grouped.values()];
+      $('#ssr-direct-fixes')?.remove();
+      if(result.corrections?.length)target.insertAdjacentHTML('afterend','<div id="ssr-direct-fixes">'+ssCorrectionLinks(result)+'</div>');
+      if(!peopleIssues.length)return;
       const can= !window.SamaraAccess?.can||window.SamaraAccess.can('people','edit');
       target.insertAdjacentHTML('afterend','<div id="sirce-person-fixes"><h3>Completar datos de Personal</h3><p>Selecciona los datos reales del expediente. Se guardarán en Personal antes de volver a descargar.</p>'+peopleIssues.map(issue=>'<section data-sirce-person="'+atE(issue.no)+'"><b>'+atE(issue.no+' · '+issue.name)+'</b><div class="sirce-fields">'+issue.fields.map(field=>'<label>'+(field==='plant'?'Planta del empleado':field==='proofDocType'?'Documento probatorio':'Tipo de institución')+'<select data-sirce-person-field="'+field+'" '+(!can?'disabled':'')+'><option value="">Selecciona del expediente</option>'+(field==='plant'?[{code:'Planta 1',name:'862341'},{code:'Planta 2',name:'873691'}]:SirceListados.catalogs[field==='proofDocType'?'documents':'institutions']).map(row=>'<option value="'+atE(row.code)+'">'+atE(row.code+' · '+row.name)+'</option>').join('')+'</select></label>').join('')+'</div></section>').join('')+(can?'<button type="button" class="button outline" data-sirce-action="fix-person">Guardar correcciones de Personal</button>':'<p>Solicita a RH o a un usuario con permiso de edición de Personal que complete estos datos.</p>')+'</div>');
     }
@@ -3719,23 +3732,177 @@ function normalizePersonNames(key, value) {
       try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{text=new TextDecoder('windows-1252').decode(bytes);}
       return text.replace(/^\uFEFF/,'');
     }
+    const ssCanEdit=module=>!window.SamaraAccess?.can||window.SamaraAccess.can(module,'edit');
+    function ssFileName(list,zip=false){
+      const safe=value=>String(value||'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').replace(/\s+/g,' ').trim();
+      const key=safe(list.sirceDatos?.claveCurso).slice(0,50);
+      if(key&&!zip)return 'SIRCE-'+key;
+      return 'SIRCE-'+(key||'sin-clave')+'-'+safe(list.fecha)+'-'+safe(list.cursoNombre||list.cursoCodigo||'Curso').slice(0,90);
+    }
+    function ssUploadLabel(list){
+      const sent=list.sirceSubida;
+      if(!sent)return '<span class="ssr-muted">Pendiente de subir a SIRCE</span>';
+      const stamp=new Date(sent.fecha).toLocaleString('es-MX',{timeZone:'America/Tijuana',dateStyle:'short',timeStyle:'short'});
+      return '<span class="ssr-sent">✓ Subida a SIRCE · '+atE(stamp)+' · '+atE(sent.usuario)+'</span>';
+    }
+    async function ssMark(id){
+      if(!ssCanEdit('attendance'))throw Error('Tu perfil no permite cambiar el estado de las listas.');
+      const list=attendance.find(x=>x.id===id);
+      if(!list)throw Error('Ya no se encuentra la lista.');
+      const undo=!!list.sirceSubida;
+      const label=(list.cursoNombre||list.cursoCodigo)+' · '+atFmt(list.fecha);
+      if(!await appConfirm(undo?'¿Quitar la marca de subida de '+label+'? Solo cambiará el seguimiento en SAMARA.':
+        '¿Confirmas que ya subiste '+label+' a SIRCE? Esta marca es manual. SAMARA no enviará ningún archivo.'))return;
+      const user=window.SamaraAccess?.user,fecha=new Date().toISOString();
+      const updated={...list,actualizado:fecha};
+      if(undo)delete updated.sirceSubida;
+      else updated.sirceSubida={fecha,usuario:user?.name||user?.username||'Usuario de SAMARA'};
+      const next=attendance.map(x=>x.id===id?updated:x);
+      await persistCollection('samara.attendance.v1',next);
+      attendance=next;
+      renderAttendance();
+    }
+    function ssCorrectionLinks(result){
+      const byEmployee=new Map((result.corrections||[]).map(c=>[c.no,c]));
+      return [...byEmployee.values()].map(c=>{
+        const link=(action,text)=>'<button type="button" class="button outline" data-ss-fix="'+action+'" data-no="'+atE(c.no)+'" data-field="'+atE(c.fields[0]||'')+'">'+text+' →</button>';
+        return '<div class="ssr-person"><b>'+atE(c.no+' · '+c.name)+'</b>'+
+          (ssCanEdit('people')?link('person','Ir al empleado'):'<span>Solicita la corrección a Personal.</span>')+
+          (c.job?(ssCanEdit('matrix')?link('job','Corregir ocupación'):'<span>Solicita la ocupación a quien edita Puestos.</span>'):'')+'</div>';
+      }).join('');
+    }
+    async function ssCorrect(button){
+      const job=button.dataset.ssFix==='job';
+      if(!ssCanEdit(job?'matrix':'people'))throw Error('No tienes permiso para corregir este registro.');
+      const matches=employees.filter(e=>String(e.no)===button.dataset.no);
+      if(matches.length!==1)throw Error('Revisa el número de empleado en el listado.');
+      const employee=matches[0],editor=job?positionDialog:employeeDialog;
+      if(job)openPositionEditor(employee.position);
+      else openEmployeeEditor(employee.curp,employee);
+      const field=job?positionForm.elements.sirceOccupation:employeeForm.elements[button.dataset.field];
+      field?.focus();
+      await new Promise(resolve=>editor.addEventListener('close',resolve,{once:true}));
+      atRefrescarPadron();
+      renderAttendance();
+    }
+    // La selección depende del ID del listado y sobrevive a cambios de pestaña y correcciones.
+    function ssReview(){
+      const ids=atFiltrados().map(list=>list.id);
+      if(!ids.length)return toast('No hay listados con estos filtros.');
+      const dialog=document.createElement('dialog'),choices=new Map();
+      dialog.className='ssr-dialog';
+      dialog.setAttribute('aria-labelledby','ssr-title');
+      dialog.innerHTML='<header><div><div class="eyebrow">Listados de asistencia</div><h2 id="ssr-title">Revisión y descarga SIRCE</h2></div>'+
+        '<button type="button" class="close-dialog" data-sr="close" aria-label="Cerrar">×</button></header>'+
+        '<div class="ssr-layout"><div class="ssr-tabs" role="tablist" aria-label="Revisión y seguimiento"></div><section id="ssr-panel" role="tabpanel"></section></div>'+
+        '<footer><div role="status"></div><div class="ssr-actions"></div></footer>';
+      const find=selector=>dialog.querySelector(selector),tabs=find('.ssr-tabs'),panel=find('#ssr-panel'),status=find('[role=status]'),actions=find('.ssr-actions');
+      const titles=['Resumen','Sin clave','Con errores','Por subir','Subidas'];
+      const hints=['Puedes descargar sin clave. La columna CLAVE CURSO quedará vacía en el Excel.',
+        'Agrega la clave cuando te la asigne SIRCE o descarga el archivo con esa columna vacía.',
+        'Corrige los datos señalados. Las demás listas se pueden descargar por separado.',
+        'Marca cada lista después de subirla a SIRCE. Descargar un archivo no cambia su estado.',
+        'Estas listas ya se marcaron como subidas. Puedes desmarcarlas o seleccionarlas para volver a descargarlas.'];
+      let rows=[],tab=0,preview=false,busy=false;
+      const btn=(action,label,i='',cls='outline',disabled=false)=>'<button type="button" class="button '+cls+'" data-sr="'+action+'" data-i="'+i+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
+      const group=t=>rows.filter(r=>[true,!r.key,r.bad,!r.sent,r.sent][t]);
+      const selected=r=>!r.bad&&(choices.get(r.list.id)??!r.sent);
+      const quantity=n=>n+(n===1?' lista':' listas');
+      function validate(){
+        const byId=new Map(attendance.map(l=>[l.id,l])),keys=new Map();
+        for(const list of attendance){
+          const key=String(list.sirceDatos?.claveCurso||'').trim();
+          if(key)keys.set(key,(keys.get(key)||0)+1);
+        }
+        rows=ids.map(id=>byId.get(id)).filter(Boolean).map((list,i)=>{
+          const key=String(list.sirceDatos?.claveCurso||'').trim(),result=ssResult(list);
+          if(key&&keys.get(key)>1)result.issues.push('La CLAVE CURSO se repite en otro listado.');
+          return {list,i,key,result,bad:!!result.issues.length,sent:!!list.sirceSubida};
+        });
+      }
+      function rowHTML(row){
+        const {list,i,key,result,bad,sent}=row;
+        const name=atE(list.cursoNombre||list.cursoCodigo||list.listaCurso||'Sin curso');
+        const badge=bad?'<span class="ssr-badge error">Por corregir</span>':!key?'<span class="ssr-badge missing">Sin clave</span>':'<span class="ssr-badge ready">Con clave</span>';
+        const control=preview?'':((!bad||sent)&&ssCanEdit('attendance')?btn('mark',sent?'Desmarcar':'✓ Marcar subida',i):'')+
+          (!bad?btn('excel','↓ Excel',i,'ssr-link'):'');
+        const errors=bad?'<div class="ssr-problem">'+result.issues.map(atE).join('<br>')+'</div>'+ssCorrectionLinks(result):'';
+        const detail=[atFmt(list.fecha),result.rows.length+' con firma',key?'Clave '+key:'Clave en blanco',result.excluded?result.excluded+' sin firma excluidos':''].filter(Boolean).join(' · ');
+        return '<article class="ssr-row'+(sent?' ssr-uploaded':'')+'"><div><label><input data-ss-select="'+i+'" type="checkbox" '+(selected(row)?'checked ':'')+(bad?'disabled':'')+'><span>'+name+'<small>'+atE(detail)+'</small></span></label>'+
+          '<div class="ssr-tags">'+badge+(sent?ssUploadLabel(list):'')+
+          (preview?'':btn('fields',!key&&ssCanEdit('attendance')?'Agregar clave':'Datos SIRCE',i,'ssr-link'))+'</div>'+errors+'</div><div class="ssr-buttons">'+control+'</div></article>';
+      }
+      function updateFooter(){
+        const chosen=rows.filter(selected),n=chosen.length,missing=chosen.filter(r=>!r.key).length,bad=group(2).length;
+        status.innerHTML='<b>'+n+(n===1?' lista seleccionada':' listas seleccionadas')+'</b><small>'+missing+' sin clave · '+bad+(bad===1?' lista con errores fuera del ZIP':' listas con errores fuera del ZIP')+'</small>';
+        actions.innerHTML=(preview?btn('back','Volver'):'')+btn(preview?'download':'preview',(preview?'Descargar ZIP':'Revisar ZIP')+' ('+n+')','','primary',!n);
+      }
+      function render(keep=false){
+        const top=keep?panel.scrollTop:0,visible=preview?rows.filter(selected):group(tab);
+        tabs.innerHTML=titles.map((title,t)=>(t===1?'<small>Revisión</small>':t===3?'<small>Seguimiento</small>':'')+
+          '<button type="button" data-sr="tab" data-i="'+t+'" role="tab" id="ssr-tab-'+t+'" aria-controls="ssr-panel" aria-selected="'+(!preview&&tab===t)+'">'+title+'<span>'+group(t).length+'</span></button>').join('');
+        panel.setAttribute('aria-labelledby','ssr-section');
+        panel.innerHTML='<h3 id="ssr-section">'+(preview?'Vista previa del ZIP':tab===0?'Listas de asistencia':titles[tab])+' · '+quantity(visible.length)+'</h3>'+
+          '<p class="ssr-hint">'+(preview?'Un Excel por lista. Las claves pendientes quedarán en blanco. Descargar no marca las listas como subidas.':hints[tab])+'</p>'+
+          (visible.length?'<div class="ssr-list">'+visible.map(rowHTML).join('')+'</div>':'<p>No hay listas en esta sección.</p>')+
+          (preview&&group(2).length?'<div class="ssr-excluded">'+quantity(group(2).length)+' con errores fuera del ZIP. '+btn('tab','Revisar errores',2,'ssr-link')+'</div>':'');
+        panel.scrollTop=top;
+        updateFooter();
+      }
+      function changeTab(next){
+        tab=next;preview=false;render();
+        find('#ssr-tab-'+tab).focus({preventScroll:true});
+      }
+      tabs.onkeydown=event=>{
+        const step={ArrowRight:1,ArrowLeft:-1,ArrowDown:1,ArrowUp:-1}[event.key];
+        if(!step||busy)return;
+        event.preventDefault();changeTab((tab+step+titles.length)%titles.length);
+      };
+      dialog.onchange=event=>{
+        const input=event.target;
+        if(!input.matches('[data-ss-select]')||busy)return;
+        choices.set(rows[input.dataset.ssSelect].list.id,input.checked);
+        if(preview)render(true);else updateFooter();
+      };
+      dialog.onclick=async event=>{
+        const button=event.target.closest('button');
+        if(!button||busy||button.disabled)return;
+        const action=button.dataset.sr,index=Number(button.dataset.i),r=rows[index];
+        if(action==='close')return dialog.close();
+        if(action==='tab')return changeTab(index);
+        if(action==='preview'||action==='back'){preview=action==='preview';render();return;}
+        busy=true;button.disabled=true;
+        try{
+          if(button.hasAttribute('data-ss-fix')){
+            await ssCorrect(button);
+          }else if(action==='fields'){
+            ssOpen(r.list.id,true);
+            await new Promise(resolve=>$('#att-dialog').addEventListener('close',resolve,{once:true}));
+          }else if(action==='mark'){
+            await ssMark(r.list.id);
+            if(!!attendance.find(l=>l.id===r.list.id)?.sirceSubida!==r.sent)choices.delete(r.list.id);
+          }else if(action==='excel'){
+            if(r.bad)return;
+            await window.descargarArchivo(await SirceListados.workbook(r.result),ssFileName(r.list)+'.xlsx');
+            return;
+          }else if(action==='download'&&preview){
+            const prepared=rows.filter(selected);
+            if(prepared.length)await ssExportZip(button,prepared);
+            return;
+          }else return;
+          validate();render(true);
+        }catch(error){status.textContent=error.message;}
+        finally{busy=false;button.disabled=false;}
+      };
+      const dispose=()=>dialog.remove();
+      appListeners.signal.addEventListener('abort',dispose,{once:true});
+      dialog.onclose=()=>{appListeners.signal.removeEventListener('abort',dispose);dispose();};
+      validate();render();document.body.append(dialog);dialog.showModal();
+    }
     let ssZipBusy=false;
-    async function ssExportZip(button){
+    async function ssExportZip(button,prepared){
       if(ssZipBusy)return;
-      const lists=structuredClone(atFiltrados());
-      if(!lists.length){toast('No hay listados con estos filtros.');return;}
-      if(!window.JSZip){toast('No se cargó el generador ZIP. Vuelve a cargar la aplicación.');return;}
-      const prepared=[],issues=[],keys=new Set();
-      for(const list of lists){
-        const copy={...list,sirceDatos:ssDefaults(list)},result=ssResult(copy),key=copy.sirceDatos.claveCurso;
-        const errors=[...result.issues];
-        if(key&&keys.has(key))errors.push('La CLAVE CURSO se repite en otro listado seleccionado.');if(key)keys.add(key);
-        if(errors.length)issues.push((list.cursoNombre||list.cursoCodigo||'Sin curso')+' · '+atFmt(list.fecha)+':\n'+errors.join('\n'));
-        prepared.push({list:copy,result});
-      }
-      if(issues.length){
-        atDialog('<div class="att-dlg"><div class="dialog-head"><div><div class="eyebrow">EXPORTACIÓN SIRCE</div><h2>Hay listados pendientes de completar</h2></div><button type="button" class="close-dialog" data-att="cerrar" aria-label="Cerrar">×</button></div><p>No se generó el ZIP. Completa estos datos desde el botón SIRCE de cada listado o ajusta los filtros.</p><div class="sirce-zip-errors" role="alert">'+atE(issues.join('\n\n'))+'</div></div>');return;
-      }
+      if(!window.JSZip)throw Error('No se cargó el generador ZIP. Vuelve a cargar la aplicación.');
       ssZipBusy=true;button.disabled=true;let cancelled=false;
       atDialog('<div class="att-dlg"><div class="eyebrow">EXPORTACIÓN MASIVA SIRCE</div><h2>Preparando archivos Excel</h2><p id="sirce-zip-status" role="status" aria-live="polite">0 de '+prepared.length+' listados</p><div class="dialog-actions"><button type="button" class="button outline" id="sirce-zip-cancel">Cancelar</button></div></div>');
       const dialog=$('#att-dialog'),status=$('#sirce-zip-status'),cancel=$('#sirce-zip-cancel');
@@ -3747,8 +3914,7 @@ function normalizePersonNames(key, value) {
           if(cancelled)break;
           const {list,result}=prepared[index],excel=await SirceListados.workbook(result);
           if(cancelled)break;
-          const safe=value=>String(value||'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').replace(/\s+/g,' ').trim();
-          const base='SIRCE-'+safe(list.sirceDatos.claveCurso).slice(0,50)+'-'+safe(list.fecha)+'-'+safe(list.cursoNombre||list.cursoCodigo).slice(0,90);
+          const base=ssFileName(list,true);
           let name=base+'.xlsx',suffix=2;while(names.has(name)){name=base+' ('+(suffix++)+').xlsx';}names.add(name);
           zip.file(name,new Uint8Array(await excel.arrayBuffer()));excluded+=result.excluded||0;
           status.textContent=(index+1)+' de '+prepared.length+' archivos Excel preparados';
@@ -3781,7 +3947,26 @@ function normalizePersonNames(key, value) {
     });
     appOn(document,'input',event=>{if(AT.ed&&event.target.matches('#att-root [data-sirce-field]'))AT.ed.sirceDatos=ssRead($('#att-root'));});
     appOn(document,'click',async event=>{
-      const zipButton=event.target.closest('[data-sirce-export-zip]');if(zipButton){await ssExportZip(zipButton);return;}
+      if(event.target.closest('[data-sirce-export-zip]')){ssReview();return;}
+      const direct=event.target.closest('.sirce-dialog [data-ss-fix],.sirce-dialog [data-ss-mark]');
+      if(direct){
+        const form=direct.closest('.sirce-dialog'),id=form.dataset.sirceListId;
+        const current=()=>attendance.find(row=>row.id===id),message=form.querySelector('#sirce-result');
+        try{
+          if(direct.hasAttribute('data-ss-mark')){
+            direct.disabled=true;
+            await ssMark(id);
+            direct.textContent=current().sirceSubida?'Desmarcar':'Marcar subida';
+            form.querySelector('.ssr-individual>span').outerHTML=ssUploadLabel(current());
+          }else{
+            await ssCorrect(direct);
+            const result=ssResult({...current(),sirceDatos:ssRead(form)});
+            ssPersonFixes(result);
+            message.textContent=result.issues.join('\n')||'Datos verificados. Puedes descargar el Excel.';
+          }
+        }catch(error){message.textContent=error.message;}finally{direct.disabled=false;}
+        return;
+      }
       if(event.target.closest('[data-sirce-export-listados]')){ssExportListados();return;}
       const open=event.target.closest('[data-sirce-open]');if(open){ssOpen(open.dataset.sirceOpen);return;}
       if(event.target.closest('[data-sirce-bulk]')){ssBulkDialog();return;}
@@ -3793,7 +3978,7 @@ function normalizePersonNames(key, value) {
         if(action==='fix-person'){
           if(window.SamaraAccess?.can&&!window.SamaraAccess.can('people','edit'))throw Error('No tienes permiso para editar Personal.');
           const next=structuredClone(employees);for(const section of $$('#sirce-person-fixes [data-sirce-person]')){const matches=next.filter(e=>String(e.no)===section.dataset.sircePerson);if(matches.length!==1)throw Error('Revisa el número de empleado en Personal.');for(const input of section.querySelectorAll('[data-sirce-person-field]')){const kind=input.dataset.sircePersonField==='proofDocType'?'documents':'institutions';if(input.dataset.sircePersonField==='plant'?!employeePlant({plant:input.value}):!SirceListados.code(kind,input.value))throw Error('Selecciona los datos de todos los empleados indicados.');matches[0][input.dataset.sircePersonField]=input.value;}}
-          await persistCollection('samara.employees.v2',next);employees=next;atRefrescarPadron();$('#sirce-person-fixes').remove();$('#sirce-result').textContent='Datos de Personal corregidos. Pulsa Descargar Excel SIRCE de nuevo.';return;
+          await persistCollection('samara.employees.v2',next);employees=next;atRefrescarPadron();$('#sirce-person-fixes').remove();$('#ssr-direct-fixes')?.remove();$('#sirce-result').textContent='Datos de Personal corregidos. Pulsa Descargar Excel SIRCE de nuevo.';return;
         }
         if(action==='apply'){
           if(!ssBulkPlan||ssBulkPlan.errors.length)return;
@@ -3805,11 +3990,11 @@ function normalizePersonNames(key, value) {
         }
         const root=button.closest('.sirce-dialog');if(!root)return;let list=attendance.find(row=>row.id===root.dataset.sirceListId);if(!list)return;
         list=await ssSave(list,root);renderAttendance();
-        if(action==='save'){$('#sirce-result').textContent='Datos SIRCE guardados. Puedes completar la clave posteriormente.';return;}
+        if(action==='save'){if(root.dataset.fromReview){$('#att-dialog').close();return;}$('#sirce-result').textContent='Datos SIRCE guardados. Puedes completar la clave posteriormente.';return;}
         const result=ssResult(list);if(result.issues.length){ssPersonFixes(result);throw Error(result.issues.join('\n'));}
         const note=result.rows.length+' asistentes exportados'+(result.excluded?' · '+result.excluded+' sin firma excluidos':'')+'.';
-        if(action==='xlsx'){const blob=await SirceListados.workbook(result);await window.descargarArchivo(blob,'SIRCE-'+list.sirceDatos.claveCurso+'.xlsx');}
-        $('#sirce-result').textContent=note;
+        if(action==='xlsx'){const blob=await SirceListados.workbook(result);await window.descargarArchivo(blob,ssFileName(list)+'.xlsx');}
+        $('#sirce-result').textContent=note+(list.sirceDatos.claveCurso?'':' La columna CLAVE CURSO quedó en blanco.');
       }catch(error){const target=$('#sirce-result')||$('#sirce-bulk-preview');if(target)target.textContent='No se completó: '+error.message;else toast(error.message);}finally{button.disabled=false;}
     });
     function atDocumento(e) {

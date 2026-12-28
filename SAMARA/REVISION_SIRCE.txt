@@ -1,0 +1,34 @@
+SAMARA · Revisión y descarga SIRCE
+
+INSTALACIÓN
+1. Descomprime el ZIP. En Google Apps Script, sustituye el contenido de
+   App.html, EstilosListados.html y SirceListados.html por el de los archivos
+   del mismo nombre. Usa un editor de texto para copiar cada archivo completo,
+   incluidas las etiquetas <script> y </script> o <style> y </style>.
+   SirceListados.html contiene una línea larga con la plantilla del Excel.
+2. Guarda el proyecto. En Implementar → Administrar implementaciones, edita
+   la aplicación web, selecciona Nueva versión y pulsa Implementar.
+3. Vuelve a abrir la aplicación. Puedes conservar la misma hoja de cálculo.
+
+USO
+En Listados de asistencia, ajusta los filtros y pulsa «Exportar listados de
+cursos para SIRCE». En Resumen verás las listas que coinciden con los filtros.
+
+• Sin clave permite descargar el Excel con la columna K (CLAVE CURSO) en
+  blanco. Completa la clave que te asigne SIRCE antes de enviar el archivo.
+• Con errores muestra los datos pendientes. Si el empleado está identificado,
+  pulsa «Ir al empleado», corrige su expediente y guarda. Al volver, SAMARA
+  vuelve a validar las listas. La edición requiere los permisos correspondientes.
+• Por subir reúne las listas sin marca, incluidas las que requieren corrección.
+• Subidas muestra en verde las listas que marcaste manualmente. La marca
+  registra la fecha y el usuario. Puedes quitarla con «Desmarcar».
+
+Por defecto se seleccionan las listas sin errores que aún no están marcadas
+como subidas. La selección se conserva al cambiar de pestaña. Puedes elegir
+una lista ya subida para volver a descargarla. En «Revisar ZIP» comprueba
+la selección completa antes de pulsar «Descargar ZIP». Cada lista genera un
+Excel con los asistentes que firmaron. También puedes descargar cada Excel
+por separado.
+
+La descarga no envía archivos a SIRCE. Una vez que subas una lista en el
+portal, usa «Marcar subida» en SAMARA para confirmar el seguimiento.
