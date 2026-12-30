@@ -85,5 +85,38 @@ assert.ok(await toggle.isChecked());
 await toggle.uncheck();
 await savePlan();
 assert.deepEqual(await page.locator('.program-counts b').allTextContents(),['1','1','0','0']);
+// Una lista conserva a todos los asistentes, aunque su situación laboral cambie.
+await page.evaluate(()=>{
+ const db=window.__db,state=db.state;
+ const course=state['samara.courses.v2'].find(c=>c.code==='EHS-001');
+ course.name='Búsqueda y Rescate';
+ state['samara.courseProgram.v1'][0].months=[6];
+ const people=Array.from({length:13},(_,i)=>({...state['samara.employees.v2'][0],
+  no:String(i+1),curp:String(i+1).padStart(18,'0'),names:'PERSONA '+(i+1),
+  activeStatus:i>=7&&i<12?'Inactivo':'Activo',company:i===12?'TACNA':'SAMARA'}));
+ state['samara.employees.v2']=people;
+ state['samara.attendance.v1']=[{id:'rescate',fecha:'2026-06-08',cursoCodigo:course.code,estado:'Validada',
+  encabezado:{instructor:'INSTRUCTOR DE EJEMPLO'},asistentes:people.map(e=>({numero:e.no,firmo:true,estado:'ok'}))}];
+ localStorage.setItem('program-test',JSON.stringify(db));
+});
+await reloadProgram();
+const detail=page.locator('#program-detail'),notes=detail.locator('.program-inactive-note');
+await page.locator('[data-program-detail]').click();
+assert.deepEqual(await notes.allTextContents(),['5 de los 13 asistentes están actualmente inactivos.']);
+assert.deepEqual(await detail.locator('.program-counts b').allTextContents(),['7','7','0','0']);
+assert.equal(await detail.locator('tbody tr').count(),7);
+if(process.env.SCREENSHOTS)await detail.screenshot({path:'/tmp/programa-inactivos.png'});
+await page.evaluate(()=>{
+ const db=window.__db,state=db.state,people=state['samara.employees.v2'];
+ for(const e of people.slice(7,11))e.activeStatus='Activo';
+ const lists=state['samara.attendance.v1'];
+ lists.push({...lists[0],id:'activos',asistentes:[{numero:'1'},{numero:'99999'}]},
+            {...lists[0],id:'curp',asistentes:[{curp:people[11].curp}]});
+ localStorage.setItem('program-test',JSON.stringify(db));
+});
+await reloadProgram();
+await page.locator('[data-program-detail]').click();
+assert.deepEqual(await notes.allTextContents(),['1 de los 13 asistentes está actualmente inactivo.','El asistente está actualmente inactivo.']);
+assert.deepEqual(await detail.locator('.program-counts b').allTextContents(),['11','11','0','0']);
 assert.deepEqual(errors,[]);await browser.close();console.log('OK: periodo acumulado, años expandibles, modal sin barras en escritorio y sin desbordamiento móvil, cierre uniforme, búsqueda por nombre/código en programa y asistencia, persistencia y PDF.');
 })().catch(e=>{console.error(e);process.exit(1)});

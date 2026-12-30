@@ -30,3 +30,6 @@ El campo Tipo de curso es independiente. Los archivos no cambian el catálogo.
 • El porcentaje automático mide la validación de los asistentes registrados.
   Para medir las ausencias de la brigada completa se necesita la lista de
   integrantes esperados. El resumen y los reportes respetan su fecha de corte.
+• En Ver personas y listas, cada lista vinculada muestra cuántos de sus
+  asistentes están actualmente inactivos en el padrón. La leyenda solo
+  aparece cuando hay inactivos. El cálculo de avance sigue igual.
